@@ -29,7 +29,7 @@ class MainActivity : ComponentActivity() {
         val prefs = getSharedPreferences("s", MODE_PRIVATE)
         setContent {
             var tab by remember { mutableIntStateOf(0) }
-            var key by remember { mutableStateOf(prefs.getString("key", "")!!) }
+            var key by remember { mutableStateOf(prefs.getString("gemini", "")!!) }
             var input by remember { mutableStateOf("") }
             var busy by remember { mutableStateOf(false) }
             var error by remember { mutableStateOf("") }
@@ -81,8 +81,8 @@ class MainActivity : ComponentActivity() {
                                     apps.forEach { Text("${it.first}: ${time(it.second)}") }
                                 }
                                 if (tab == 2) {
-                                    OutlinedTextField(key, { key = it; prefs.edit().putString("key", it).apply() },
-                                        label = { Text("API-ключ Anthropic") },
+                                    OutlinedTextField(key, { key = it; prefs.edit().putString("gemini", it).apply() },
+                                        label = { Text("API-ключ Gemini") },
                                         visualTransformation = PasswordVisualTransformation())
                                     chat.forEach { Text((if (it.first == "user") "Ты: " else "Тайлер: ") + it.second) }
                                     val last = chat.lastOrNull()

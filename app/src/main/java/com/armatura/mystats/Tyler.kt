@@ -14,20 +14,26 @@ private const val PERSONA = """Ты ИИ-ассистент в образе в �
 Пользователь сам подтверждает запуск. Не утверждай, что выполнил команду, пока не увидел результат."""
 
 fun ask(key: String, context: String, history: List<Pair<String, String>>): String {
-    val messages = JSONArray()
-    history.forEach { messages.put(JSONObject().put("role", it.first).put("content", it.second)) }
-    val body = JSONObject().put("model", "claude-haiku-5-5").put("max_tokens", 1000)
-        .put("system", "$PERSONA\nДанные телефона:\n$context").put("messages", messages)
-    val c = URL("https://api.anthropic.com/v1/messages").openConnection() as HttpURLConnection
+    fun parts(text: String) = JSONArray().put(JSONObject().put("text", text))
+    val contents = JSONArray()
+    history.forEach {
+        val role = if (it.first == "user") "user" else "model"
+        contents.put(JSONObject().put("role", role).put("parts", parts(it.second)))
+    }
+    val body = JSONObject()
+        .put("systemInstruction", JSONObject().put("parts", parts("$PERSONA\nДанные телефона:\n$context")))
+        .put("contents", contents)
+    val url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent"
+    val c = URL(url).openConnection() as HttpURLConnection
     c.requestMethod = "POST"
     c.doOutput = true
-    c.setRequestProperty("x-api-key", key)
-    c.setRequestProperty("anthropic-version", "2023-06-01")
+    c.setRequestProperty("x-goog-api-key", key)
     c.setRequestProperty("content-type", "application/json")
     c.outputStream.use { it.write(body.toString().toByteArray()) }
     if (c.responseCode != 200) error("Ошибка ${c.responseCode}: " + c.errorStream?.bufferedReader()?.readText())
-    val parts = JSONObject(c.inputStream.bufferedReader().readText()).getJSONArray("content")
-    return (0 until parts.length()).joinToString("") { parts.getJSONObject(it).optString("text") }
+    val answer = JSONObject(c.inputStream.bufferedReader().readText()).getJSONArray("candidates")
+        .getJSONObject(0).getJSONObject("content").getJSONArray("parts")
+    return (0 until answer.length()).joinToString("") { answer.getJSONObject(it).optString("text") }
 }
 
 fun shell(command: String): String {
