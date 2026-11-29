@@ -47,6 +47,8 @@ var noise := FastNoiseLite.new()
 var ridge := FastNoiseLite.new()
 var sfx := {}
 var objective := Vector3.ZERO
+var boot_text := ""
+var boot_done := false
 var saved_pos := Vector3.ZERO
 
 var _blood_mesh: SphereMesh

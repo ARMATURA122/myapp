@@ -1,5 +1,7 @@
 extends RefCounted
 
+static var _c := {}
+
 static func _tex(img: Image) -> ImageTexture:
 	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
@@ -33,6 +35,9 @@ static func normal_noise(freq: float, bump := 4.0, size := 256) -> NoiseTexture2
 	return t
 
 static func bark() -> ImageTexture:
+	var key: String = "bark"
+	if _c.has(key):
+		return _c[key]
 	var img := Image.create(128, 128, false, Image.FORMAT_RGBA8)
 	var n := FastNoiseLite.new()
 	n.frequency = 0.08
@@ -43,9 +48,14 @@ static func bark() -> ImageTexture:
 			if x % 16 < 2:
 				c = c.darkened(0.35)
 			img.set_pixel(x, y, c)
-	return _tex(img)
+	var tex := _tex(img)
+	_c[key] = tex
+	return tex
 
 static func needles() -> ImageTexture:
+	var key: String = "needles"
+	if _c.has(key):
+		return _c[key]
 	var img := Image.create(128, 128, false, Image.FORMAT_RGBA8)
 	var n := FastNoiseLite.new()
 	n.frequency = 0.1
@@ -58,9 +68,14 @@ static func needles() -> ImageTexture:
 			if rng.randf() < 0.06:
 				c = c.darkened(0.4)
 			img.set_pixel(x, y, c)
-	return _tex(img)
+	var tex := _tex(img)
+	_c[key] = tex
+	return tex
 
 static func blade() -> ImageTexture:
+	var key: String = "blade"
+	if _c.has(key):
+		return _c[key]
 	var w := 64
 	var h := 64
 	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
@@ -83,9 +98,14 @@ static func blade() -> ImageTexture:
 						col = Color(0.5, 0.65, 0.22).lerp(Color(0.1, 0.28, 0.07), frac)
 						col.a = 1.0
 			img.set_pixel(x, y, col)
-	return _tex(img)
+	var tex := _tex(img)
+	_c[key] = tex
+	return tex
 
 static func planks(tint := Color(1, 1, 1)) -> ImageTexture:
+	var key: String = "planks" + str(tint)
+	if _c.has(key):
+		return _c[key]
 	var img := Image.create(128, 128, false, Image.FORMAT_RGBA8)
 	var n := FastNoiseLite.new()
 	n.frequency = 0.05
@@ -103,9 +123,14 @@ static func planks(tint := Color(1, 1, 1)) -> ImageTexture:
 				c = c.darkened(0.5)
 			c.a = 1.0
 			img.set_pixel(x, y, c * tint)
-	return _tex(img)
+	var tex := _tex(img)
+	_c[key] = tex
+	return tex
 
 static func metal() -> ImageTexture:
+	var key: String = "metal"
+	if _c.has(key):
+		return _c[key]
 	var img := Image.create(128, 128, false, Image.FORMAT_RGBA8)
 	var n := FastNoiseLite.new()
 	n.frequency = 0.03
@@ -122,9 +147,14 @@ static func metal() -> ImageTexture:
 				c = c.darkened(0.3)
 			c.a = 1.0
 			img.set_pixel(x, y, c)
-	return _tex(img)
+	var tex := _tex(img)
+	_c[key] = tex
+	return tex
 
 static func fabric(base: Color) -> ImageTexture:
+	var key: String = "fab" + str(base)
+	if _c.has(key):
+		return _c[key]
 	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
 	var n := FastNoiseLite.new()
 	n.frequency = 0.1
@@ -135,9 +165,14 @@ static func fabric(base: Color) -> ImageTexture:
 			var c := base * weave * v
 			c.a = 1.0
 			img.set_pixel(x, y, c)
-	return _tex(img)
+	var tex := _tex(img)
+	_c[key] = tex
+	return tex
 
 static func skin(tone: Color, paint: bool) -> ImageTexture:
+	var key: String = "skin" + str(tone) + str(paint)
+	if _c.has(key):
+		return _c[key]
 	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
 	var n := FastNoiseLite.new()
 	n.frequency = 0.15
@@ -149,4 +184,6 @@ static func skin(tone: Color, paint: bool) -> ImageTexture:
 				c = Color(0.75, 0.75, 0.7) if (y / 16) % 2 == 0 else Color(0.55, 0.08, 0.06)
 			c.a = 1.0
 			img.set_pixel(x, y, c)
-	return _tex(img)
+	var tex := _tex(img)
+	_c[key] = tex
+	return tex

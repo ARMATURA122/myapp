@@ -281,7 +281,6 @@ static func build(root: Node3D) -> Dictionary:
 	var pl := plane(root, true)
 	pl.position = c + Vector3(0, 1.6, 0)
 	pl.rotation_degrees = Vector3(-4, 25, 6)
-	pl.get_child(pl.get_child_count() - 1).rotation_degrees = Vector3.ZERO
 	var scorch := _mesh(root, _cyl(14.0, 14.0, 0.04, 24), dark, c + Vector3(0, 0.03, 0))
 	scorch.material_override = _mat(Tex.noise(Color(0.03, 0.03, 0.03), Color(0.12, 0.1, 0.09), 0.05), Color.WHITE, 1.0)
 	var tail := c + Vector3(-13.0, 0, -8.0)
@@ -301,6 +300,7 @@ static func build(root: Node3D) -> Dictionary:
 		p.y = G.height(p.x, p.z)
 		crate(root, p, rng.randf() * 360.0, [["medkit", 1], ["ammo", 12], ["cloth", 2], ["can", 1]] if i == 0 else [["cloth", 2], ["water", 1], ["ammo", 6]])
 
+	await root.get_tree().process_frame
 	# --- курорт с гольф-карами
 	var r := G.poi_pos("resort")
 	out["resort"] = r
@@ -333,6 +333,7 @@ static func build(root: Node3D) -> Dictionary:
 		ep.y = G.height(ep.x, ep.z) + 0.5
 		out["enemies"].append({"pos": ep, "type": "cannibal", "home": r})
 
+	await root.get_tree().process_frame
 	# --- лагерь аборигенов
 	var camp := G.poi_pos("camp")
 	out["camp"] = camp
@@ -373,6 +374,7 @@ static func build(root: Node3D) -> Dictionary:
 		ep.y = G.height(ep.x, ep.z) + 0.5
 		out["enemies"].append({"pos": ep, "type": "cannibal", "home": camp})
 
+	await root.get_tree().process_frame
 	# --- вход в пещеру
 	var pt := G.poi_pos("portal")
 	out["portal"] = pt
@@ -392,6 +394,7 @@ static func build(root: Node3D) -> Dictionary:
 	_solid_box(solid, pt + Vector3(0, 3.0, -3.0), Vector3(8, 6, 3))
 	out["portal_trigger"] = pt + Vector3(0, 1.2, -0.2)
 
+	await root.get_tree().process_frame
 	var cave := build_cave(root, rng)
 	for k in cave.keys():
 		out[k] = cave[k]
@@ -459,11 +462,11 @@ static func build_cave(root: Node3D, rng: RandomNumberGenerator) -> Dictionary:
 			var dir := (b_c - a_c).normalized()
 			var s_p: Vector3 = base + a_c + dir * (float(radii[i]) * 0.8)
 			var e_p: Vector3 = base + b_c - dir * (float(radii[i + 1]) * 0.8)
-			var len := s_p.distance_to(e_p)
+			var tlen := s_p.distance_to(e_p)
 			var tm := CylinderMesh.new()
 			tm.top_radius = 3.2
 			tm.bottom_radius = 3.2
-			tm.height = len
+			tm.height = tlen
 			tm.radial_segments = 14
 			tm.rings = 4
 			tm.cap_top = false

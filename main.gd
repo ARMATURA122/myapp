@@ -61,6 +61,7 @@ func _ready() -> void:
 	_build_env()
 	await get_tree().process_frame
 	await _build_world()
+	G.boot_done = true
 	loading_label.queue_free()
 	_build_menu()
 	_build_settings()
@@ -123,9 +124,15 @@ func _update_sky() -> void:
 	psm.sky_horizon_color = Color(0.05, 0.06, 0.1).lerp(Color(0.7, 0.8, 0.9), day)
 	psm.ground_horizon_color = Color(0.04, 0.05, 0.07).lerp(Color(0.5, 0.58, 0.6), day)
 
-func _build_world() -> void:
-	Terrain.build(self)
+func _step(t: String) -> void:
+	G.boot_text = t
+	loading_label.text = t
 	await get_tree().process_frame
+
+func _build_world() -> void:
+	await _step("Рельеф...")
+	await Terrain.build(self)
+	await _step("Лес...")
 	forest = ForestScript.new()
 	add_child(forest)
 	forest.setup()
@@ -140,8 +147,9 @@ func _build_world() -> void:
 	menu_cam.global_position = crash + Vector3(60, 30, 0)
 	forest.player = menu_cam
 	await forest.preload_around(menu_cam.global_position)
-	info = Pois.build(self)
-	await get_tree().process_frame
+	await _step("Постройки и пещера...")
+	info = await Pois.build(self)
+	await _step("Игрок...")
 	player = PlayerScript.new()
 	add_child(player)
 	player.global_position = crash + Vector3(10, 1, 14)
@@ -598,7 +606,7 @@ func _on_portal(body: Node, mode: String) -> void:
 
 func _teleport(pos: Vector3, cave: bool) -> void:
 	tele_busy = true
-	var tw := cut.fade_to(Color(0, 0, 0, 1), 0.5)
+	var tw: Tween = cut.fade_to(Color(0, 0, 0, 1), 0.5)
 	await tw.finished
 	player.global_position = pos
 	player.velocity = Vector3.ZERO
@@ -619,7 +627,7 @@ func place_fire(pos: Vector3) -> void:
 	Pois.campfire(self, pos)
 
 func _save() -> void:
-	var p := player.global_position
+	var p: Vector3 = player.global_position
 	G.save_data({"pos": [p.x, p.y, p.z]})
 
 # ------------------------------------------------------------ инвентарь

@@ -53,22 +53,28 @@ void fragment() {
 static func build(parent: Node3D) -> void:
 	var step := 2.0
 	var n := int(G.MAP * 2.0 / step) + 1
+	var heights := PackedFloat32Array()
+	heights.resize(n * n)
+	for iz in n:
+		for ix in n:
+			heights[iz * n + ix] = G.height(-G.MAP + ix * step, -G.MAP + iz * step)
+		if iz % 10 == 0:
+			await parent.get_tree().process_frame
 	var verts := PackedVector3Array()
 	var norms := PackedVector3Array()
 	var uvs := PackedVector2Array()
 	var cols := PackedColorArray()
-	var heights := PackedFloat32Array()
 	for iz in n:
 		for ix in n:
 			var x := -G.MAP + ix * step
 			var z := -G.MAP + iz * step
-			var h := G.height(x, z)
+			var h: float = heights[iz * n + ix]
 			verts.append(Vector3(x, h, z))
-			heights.append(h)
-			var e := 0.6
-			var nx := G.height(x - e, z) - G.height(x + e, z)
-			var nz := G.height(x, z - e) - G.height(x, z + e)
-			var nrm := Vector3(nx, 2.0 * e, nz).normalized()
+			var hl: float = heights[iz * n + maxi(ix - 1, 0)]
+			var hr: float = heights[iz * n + mini(ix + 1, n - 1)]
+			var hd: float = heights[maxi(iz - 1, 0) * n + ix]
+			var hu: float = heights[mini(iz + 1, n - 1) * n + ix]
+			var nrm := Vector3(hl - hr, 2.0 * step, hd - hu).normalized()
 			norms.append(nrm)
 			uvs.append(Vector2(x, z) * 0.1)
 			var slope := 1.0 - nrm.y
