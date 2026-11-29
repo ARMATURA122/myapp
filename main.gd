@@ -598,7 +598,7 @@ func _on_portal(body: Node, mode: String) -> void:
 
 func _teleport(pos: Vector3, cave: bool) -> void:
 	tele_busy = true
-	var tw := cut.fade_to(Color(0, 0, 0, 1), 0.5)
+	var tw: Tween = cut.fade_to(Color(0, 0, 0, 1), 0.5)
 	await tw.finished
 	player.global_position = pos
 	player.velocity = Vector3.ZERO
@@ -619,7 +619,7 @@ func place_fire(pos: Vector3) -> void:
 	Pois.campfire(self, pos)
 
 func _save() -> void:
-	var p := player.global_position
+	var p: Vector3 = player.global_position
 	G.save_data({"pos": [p.x, p.y, p.z]})
 
 # ------------------------------------------------------------ инвентарь

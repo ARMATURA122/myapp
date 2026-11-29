@@ -97,7 +97,7 @@ static func rock(seed_i: int) -> ArrayMesh:
 	n.seed = seed_i
 	n.frequency = 1.4
 	for i in verts.size():
-		var v := verts[i]
+		var v: Vector3 = verts[i]
 		var k := 1.0 + n.get_noise_3d(v.x, v.y, v.z) * 0.45
 		v *= k
 		v.y *= 0.7
@@ -136,17 +136,17 @@ static func inverted(src: Mesh, disp: float, seed_i: int, doors: Array, radius: 
 	n.seed = seed_i
 	n.frequency = 0.25
 	for i in verts.size():
-		var v := verts[i]
-		var nn := norms[i]
+		var v: Vector3 = verts[i]
+		var nn: Vector3 = norms[i]
 		var k := disp if absf(nn.y) < 0.9 else disp * 0.15
 		verts[i] = v + nn * n.get_noise_3d(v.x, v.y, v.z) * k
 		norms[i] = -nn
 	var out_idx := PackedInt32Array()
 	var t := 0
 	while t < idx.size():
-		var a := idx[t]
-		var b := idx[t + 1]
-		var c := idx[t + 2]
+		var a: int = idx[t]
+		var b: int = idx[t + 1]
+		var c: int = idx[t + 2]
 		var cen := (verts[a] + verts[b] + verts[c]) / 3.0
 		var skip := false
 		for d in doors:
