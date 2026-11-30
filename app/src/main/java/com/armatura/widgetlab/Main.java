@@ -108,6 +108,19 @@ public class Main extends Activity {
             public void onStartTrackingTouch(SeekBar s) { }
             public void onStopTrackingTouch(SeekBar s) { Draw.refresh(Main.this); }
         });
+        label(box, "Фон", 16);
+        choices("bk" + n, new String[] {"Прозрачный", "Стекло", "Чёрный", "Белый", "Свой"},
+            new String[] {"#00000000", "#66000000", "#05070b", "#ffffff", null});
+        label(box, "Цвет анимации", 16);
+        choices("tint" + n, new String[] {"Как в коде", "Красный", "Синий", "Белый", "Свой"},
+            new String[] {"", "#ff2030", "#2f7bff", "#ffffff", null});
+        label(box, "Размер на виджете", 16);
+        LinearLayout fits = row(box);
+        String[] fn = {"Вписать", "Заполнить", "Растянуть"};
+        for (int i = 0; i < 3; i++) {
+            int k = i;
+            button(fits, fn[i], false, () -> { Draw.prefs(this).edit().putInt("fit" + n, k).apply(); Draw.refresh(this); toast(fn[k]); });
+        }
         button(box, id != 0 ? "Поставить этот виджет" : "Добавить на главный экран", true, () -> {
             if (id != 0) {
                 Draw.prefs(this).edit().putString("w" + id, n).apply();
@@ -136,6 +149,23 @@ public class Main extends Activity {
         tick = () -> { img.setImageBitmap(Draw.frame(this, n, SystemClock.elapsedRealtime() / 1000.0)); h.postDelayed(tick, 120); };
         tick.run();
     }
+    void choices(String key, String[] names, String[] values) {
+        HorizontalScrollView sc = new HorizontalScrollView(this); box.addView(sc, -1, -2);
+        LinearLayout r = new LinearLayout(this); sc.addView(r);
+        for (int i = 0; i < names.length; i++) {
+            String val = values[i];
+            TextView b = button(r, names[i], false, () -> {
+                if (val != null) { save(key, val); return; }
+                EditText e = new EditText(this); e.setHint("#00ff88");
+                new AlertDialog.Builder(this).setTitle("Цвет").setView(e).setPositiveButton("OK", (d, w) -> {
+                    String s = e.getText().toString().trim();
+                    try { Color.parseColor(s); save(key, s); } catch (Exception x) { toast("Нужен формат #rrggbb"); }
+                }).show();
+            });
+            b.setLayoutParams(new LinearLayout.LayoutParams(dp(120), dp(48)));
+        }
+    }
+    void save(String key, String value) { Draw.prefs(this).edit().putString(key, value).apply(); Draw.refresh(this); }
     void settings() {
         screen(2, "Настройки");
         Switch bg = new Switch(this); bg.setText("Фоновый режим (плавнее и живые часы, но есть уведомление)");

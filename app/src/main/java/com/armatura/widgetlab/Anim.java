@@ -29,7 +29,8 @@ public class Anim extends Service {
                 long begin = SystemClock.elapsedRealtime();
                 for (int id : ids) {
                     RemoteViews v = new RemoteViews(getPackageName(), R.layout.widget);
-                    v.setImageViewBitmap(R.id.img, Draw.frame(Anim.this, Draw.widget(Anim.this, id), begin / 1000.0));
+                    v.setImageViewBitmap(R.id.img, Draw.frame(Anim.this, Draw.widget(Anim.this, id), begin / 1000.0,
+                        Draw.size(Anim.this, id, 400)[0], Draw.size(Anim.this, id, 400)[1]));
                     v.setOnClickPendingIntent(R.id.img, Draw.tap(Anim.this, id));
                     m.updateAppWidget(id, v);
                 }

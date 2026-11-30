@@ -10,16 +10,38 @@ import java.io.File;
 class Draw {
     static File dir(Context c) { File d = new File(c.getFilesDir(), "widgets"); d.mkdirs(); return d; }
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("p", 0); }
-    static Bitmap frame(Context c, String name, double t) {
-        Bitmap b = Bitmap.createBitmap(400, 400, Bitmap.Config.ARGB_8888);
+    static Bitmap frame(Context c, String name, double t) { return frame(c, name, t, 400, 400); }
+    static int[] size(Context c, int id, int max) {
+        android.os.Bundle o = AppWidgetManager.getInstance(c).getAppWidgetOptions(id);
+        int w = Math.max(1, o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 150));
+        int h = Math.max(1, o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 150));
+        float k = (float) max / Math.max(w, h);
+        return new int[] { Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)) };
+    }
+    static int tint(int color, String tint) {
+        if (tint.isEmpty()) return color;
+        int t = Color.parseColor(tint);
+        float v = Math.max(Color.red(color), Math.max(Color.green(color), Color.blue(color))) / 255f;
+        return Color.argb(Color.alpha(color), (int) (Color.red(t) * v), (int) (Color.green(t) * v), (int) (Color.blue(t) * v));
+    }
+    static Bitmap frame(Context c, String name, double t, int W, int H) {
+        Bitmap b = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
         Canvas cv = new Canvas(b);
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setColor(0xFF05070B);
-        cv.drawRoundRect(0, 0, 400, 400, 36, 36, p);
+        p.setColor(Color.parseColor(prefs(c).getString("bk" + name, "#05070b")));
+        float round = Math.min(W, H) * .09f;
+        cv.drawRoundRect(0, 0, W, H, round, round, p);
+        String tn = prefs(c).getString("tint" + name, "");
+        int fit = prefs(c).getInt("fit" + name, 0);
+        float sx = W / 400f, sy = H / 400f;
+        if (fit == 0) sx = sy = Math.min(sx, sy);
+        if (fit == 1) sx = sy = Math.max(sx, sy);
         p.setTypeface(Typeface.MONOSPACE);
         float z = prefs(c).getFloat("z" + name, 1f);
         cv.save();
-        cv.scale(z, z, 200, 200);
+        cv.translate(W / 2f, H / 2f);
+        cv.scale(sx * z, sy * z);
+        cv.translate(-200, -200);
         try {
             SharedPreferences s = prefs(c);
             String json = Python.getInstance().getModule("engine").callAttr("render",
@@ -30,7 +52,7 @@ class Draw {
                 String k = a.getString(0);
                 if (k.equals("p")) { photo(c, cv, p); continue; }
                 p.setStyle(Paint.Style.FILL);
-                p.setColor(Color.parseColor(a.getString(1)));
+                p.setColor(tint(Color.parseColor(a.getString(1)), tn));
                 float x = f(a, 2), y = f(a, 3);
                 if (k.equals("t")) {
                     p.setTextSize(f(a, 4)); p.setTextAlign(Paint.Align.CENTER);
@@ -69,9 +91,10 @@ class Draw {
             double start = Double.parseDouble(l[0]), len = Double.parseDouble(l[1]);
             RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.flip);
             v.removeAllViews(R.id.flip);
+            int[] z = size(c, id, 280);
             for (int i = 0; i < 20; i++) {
                 RemoteViews fr = new RemoteViews(c.getPackageName(), R.layout.frame);
-                fr.setImageViewBitmap(R.id.img, Bitmap.createScaledBitmap(frame(c, n, start + len * i / 20), 260, 260, true));
+                fr.setImageViewBitmap(R.id.img, frame(c, n, start + len * i / 20, z[0], z[1]));
                 v.addView(R.id.flip, fr);
             }
             v.setInt(R.id.flip, "setFlipInterval", (int) Math.max(60, len * 50));
