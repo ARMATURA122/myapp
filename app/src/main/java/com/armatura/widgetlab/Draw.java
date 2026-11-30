@@ -24,11 +24,26 @@ class Draw {
         float v = Math.max(Color.red(color), Math.max(Color.green(color), Color.blue(color))) / 255f;
         return Color.argb(Color.alpha(color), (int) (Color.red(t) * v), (int) (Color.green(t) * v), (int) (Color.blue(t) * v));
     }
-    static Bitmap frame(Context c, String name, double t, int W, int H) {
+    static final java.util.HashMap<String, Movie> gifs = new java.util.HashMap<>();
+    static synchronized Movie gif(Context c, String n) {
+        String path = new File(dir(c), n).getPath();
+        if (!gifs.containsKey(path)) gifs.put(path, Movie.decodeFile(path));
+        return gifs.get(path);
+    }
+    static double[] loop(Context c, String n) {
+        if (n.endsWith(".gif")) {
+            Movie m = gif(c, n);
+            return new double[] { 0, m == null || m.duration() == 0 ? 1 : m.duration() / 1000.0 };
+        }
+        String[] l = Python.getInstance().getModule("engine").callAttr("loop", new File(dir(c), n).getPath()).toString().split(",");
+        return new double[] { Double.parseDouble(l[0]), Double.parseDouble(l[1]) };
+    }
+    static Bitmap frame(Context c, String name, double t, int W, int H) { return frame(c, name, t, W, H, false); }
+    static Bitmap frame(Context c, String name, double t, int W, int H, boolean clear) {
         Bitmap b = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
         Canvas cv = new Canvas(b);
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setColor(Color.parseColor(prefs(c).getString("bk" + name, "#05070b")));
+        p.setColor(Color.parseColor(clear || name.endsWith(".gif") && !prefs(c).contains("bk" + name) ? "#00000000" : prefs(c).getString("bk" + name, "#05070b")));
         float round = Math.min(W, H) * .09f;
         cv.drawRoundRect(0, 0, W, H, round, round, p);
         String tn = prefs(c).getString("tint" + name, "");
@@ -43,6 +58,15 @@ class Draw {
         cv.scale(sx * z, sy * z);
         cv.translate(-200, -200);
         try {
+            if (name.endsWith(".gif")) {
+                Movie m = gif(c, name);
+                m.setTime((int) ((long) (t * 1000) % Math.max(1, m.duration())));
+                float k = 400f / Math.max(m.width(), m.height());
+                cv.translate(200, 200); cv.scale(k, k);
+                synchronized (m) { m.draw(cv, -m.width() / 2f, -m.height() / 2f); }
+                cv.restore();
+                return b;
+            }
             SharedPreferences s = prefs(c);
             String json = Python.getInstance().getModule("engine").callAttr("render",
                 new File(dir(c), name).getPath(), t, s.getString("text", "balance"), s.getString("color", "#2f7bff")).toString();
@@ -87,8 +111,8 @@ class Draw {
     static synchronized void push(Context c, int id) {
         try {
             String n = widget(c, id);
-            String[] l = Python.getInstance().getModule("engine").callAttr("loop", new File(dir(c), n).getPath()).toString().split(",");
-            double start = Double.parseDouble(l[0]), len = Double.parseDouble(l[1]);
+            double[] l = loop(c, n);
+            double start = l[0], len = l[1];
             RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.flip);
             v.removeAllViews(R.id.flip);
             int[] z = size(c, id, 280);

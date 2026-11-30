@@ -61,8 +61,10 @@ public class Main extends Activity {
     }
     void home() {
         screen(0, id != 0 ? "Выбери виджет" : "Мои виджеты");
-        String[] names = Draw.dir(this).list((d, n) -> n.endsWith(".py"));
-        Arrays.sort(names);
+        LinearLayout tabs = row(box);
+        button(tabs, "Виджеты", true, this::home);
+        button(tabs, "Отпечаток", false, this::finger);
+        String[] names = names();
         int w = (getResources().getDisplayMetrics().widthPixels - dp(32)) / 2;
         LinearLayout r = null;
         ImageView[] cards = new ImageView[names.length];
@@ -89,9 +91,43 @@ public class Main extends Activity {
             write(f, "def draw(c, t, o):\n    c.circle(200, 200, 60 + 40 * c.sin(t * 2), o['color'])\n");
             open(f.getName());
         });
-        button(a, "Импорт .py", false, () -> pick(1));
+        button(a, "Импорт .py / GIF", false, () -> pick(1));
         button(b, "Моё фото", false, () -> pick(2));
         button(b, "Настройки", false, this::settings);
+    }
+    String[] names() {
+        String[] n = Draw.dir(this).list((d, s) -> s.endsWith(".py") || s.endsWith(".gif"));
+        Arrays.sort(n); return n;
+    }
+    void finger() {
+        screen(3, "Отпечаток");
+        SharedPreferences p = Draw.prefs(this);
+        label(box, "Анимация появляется после разблокировки. Включи службу WidgetLab в специальных возможностях.", 14);
+        button(box, "Открыть спец. возможности", true, () -> startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+        String cur = p.getString("fp", "ring.py");
+        LinearLayout r = null;
+        String[] all = names();
+        for (int i = 0; i < all.length; i++) {
+            if (i % 3 == 0) r = row(box);
+            String n = all[i];
+            ImageView c = new ImageView(this);
+            c.setBackground(shape(0xFF0C0C0E, n.equals(cur) ? 0xFFFF2030 : 0x55FFFFFF));
+            c.setImageBitmap(Draw.frame(this, n, 4.0, 200, 200, true));
+            c.setOnClickListener(v -> { p.edit().putString("fp", n).apply(); finger(); });
+            r.addView(c, dp(104), dp(104));
+        }
+        button(box, "Импорт GIF или .py", false, () -> pick(1));
+        label(box, "Где показывать", 16);
+        LinearLayout pos = row(box);
+        String[] pn = {"У кнопки", "Центр", "Крупно"};
+        for (int i = 0; i < 3; i++) {
+            int k = i;
+            button(pos, pn[i], p.getInt("fppos", 0) == i, () -> { p.edit().putInt("fppos", k).apply(); finger(); });
+        }
+        Switch sw = new Switch(this); sw.setText("Показывать и при включении экрана"); sw.setTextColor(Color.WHITE);
+        sw.setChecked(p.getBoolean("fpon", false)); box.addView(sw, -1, dp(60));
+        sw.setOnCheckedChangeListener((v, on) -> p.edit().putBoolean("fpon", on).apply());
+        button(box, "Проверить", true, () -> { if (Fp.live != null) Fp.live.show(); else toast("Сначала включи службу"); });
     }
     void write(File f, String s) { try { Files.write(f.toPath(), s.getBytes("UTF-8")); } catch (Exception e) { toast(e.toString()); } }
     void open(String n) {
@@ -116,8 +152,8 @@ public class Main extends Activity {
             new String[] {"", "#ff2030", "#2f7bff", "#ffffff", null});
         label(box, "Размер на виджете", 16);
         LinearLayout fits = row(box);
-        String[] fn = {"Вписать", "Заполнить", "Растянуть"};
-        for (int i = 0; i < 3; i++) {
+        String[] fn = {"Вписать", "Заполнить"};
+        for (int i = 0; i < 2; i++) {
             int k = i;
             button(fits, fn[i], false, () -> { Draw.prefs(this).edit().putInt("fit" + n, k).apply(); Draw.refresh(this); toast(fn[k]); });
         }
@@ -135,8 +171,9 @@ public class Main extends Activity {
             }
         });
         LinearLayout code = new LinearLayout(this); code.setOrientation(LinearLayout.VERTICAL); code.setVisibility(View.GONE);
-        button(box, "Код", false, () -> code.setVisibility(code.getVisibility() == View.GONE ? View.VISIBLE : View.GONE));
+        TextView codeBtn = button(box, "Код", false, () -> code.setVisibility(code.getVisibility() == View.GONE ? View.VISIBLE : View.GONE));
         box.addView(code, -1, -2);
+        if (n.endsWith(".gif")) codeBtn.setVisibility(View.GONE);
         String text = "";
         try { text = new String(Files.readAllBytes(f.toPath()), "UTF-8"); } catch (Exception e) { toast(e.toString()); }
         EditText[] ed = new EditText[1];
@@ -185,8 +222,12 @@ public class Main extends Activity {
     @Override protected void onActivityResult(int code, int res, Intent d) {
         if (res != RESULT_OK || d == null) return;
         Uri u = d.getData();
-        File f = code == 2 ? new File(getFilesDir(), "photo") : new File(Draw.dir(this), "import" + System.currentTimeMillis() + ".py");
-        try (InputStream in = getContentResolver().openInputStream(u)) {
+        try (BufferedInputStream in = new BufferedInputStream(getContentResolver().openInputStream(u))) {
+            in.mark(4);
+            boolean gif = in.read() == 'G' && in.read() == 'I' && in.read() == 'F';
+            in.reset();
+            File f = code == 2 ? new File(getFilesDir(), "photo")
+                : new File(Draw.dir(this), "import" + System.currentTimeMillis() + (gif ? ".gif" : ".py"));
             Files.copy(in, f.toPath(), StandardCopyOption.REPLACE_EXISTING); toast("Добавлено");
         } catch (Exception e) { toast(e.toString()); }
         Draw.refresh(this); home();
