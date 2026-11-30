@@ -56,7 +56,7 @@ class Draw {
         cv.save();
         cv.translate(W / 2f, H / 2f);
         cv.scale(sx * z, sy * z);
-        cv.translate(-200, -200);
+        cv.translate(prefs(c).getInt("ox" + name, 0) - 200, prefs(c).getInt("oy" + name, 0) - 200);
         try {
             if (name.endsWith(".gif")) {
                 Movie m = gif(c, name);
@@ -64,7 +64,7 @@ class Draw {
                 float k = 400f / Math.max(m.width(), m.height());
                 cv.translate(200, 200); cv.scale(k, k);
                 synchronized (m) { m.draw(cv, -m.width() / 2f, -m.height() / 2f); }
-                cv.restore();
+                cv.restore(); border(c, cv, name, W, H);
                 return b;
             }
             SharedPreferences s = prefs(c);
@@ -93,7 +93,17 @@ class Draw {
                 cv.drawText(m.substring(i * 40, Math.min(m.length(), i * 40 + 40)), 12, 40 + i * 20, p);
         }
         cv.restore();
+        if (!clear) border(c, cv, name, W, H);
         return b;
+    }
+    static void border(Context c, Canvas cv, String name, int W, int H) {
+        String col = prefs(c).getString("br" + name, "");
+        if (col.isEmpty()) return;
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setStyle(Paint.Style.STROKE); p.setColor(Color.parseColor(col));
+        float s = Math.min(W, H), w = s * .015f, r = s * .09f;
+        p.setStrokeWidth(w); p.setShadowLayer(w * 2, 0, 0, p.getColor());
+        cv.drawRoundRect(w * 2, w * 2, W - w * 2, H - w * 2, r, r, p);
     }
     static String widget(Context c, int id) {
         String n = prefs(c).getString("w" + id, null);
@@ -115,21 +125,22 @@ class Draw {
             double start = l[0], len = l[1];
             RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.flip);
             v.removeAllViews(R.id.flip);
-            int[] z = size(c, id, 280);
-            for (int i = 0; i < 20; i++) {
+            int[] z = size(c, id, 230);
+            for (int i = 0; i < 30; i++) {
                 RemoteViews fr = new RemoteViews(c.getPackageName(), R.layout.frame);
-                fr.setImageViewBitmap(R.id.img, frame(c, n, start + len * i / 20, z[0], z[1]));
+                fr.setImageViewBitmap(R.id.img, frame(c, n, start + len * i / 30, z[0], z[1]));
                 v.addView(R.id.flip, fr);
             }
-            v.setInt(R.id.flip, "setFlipInterval", (int) Math.max(60, len * 50));
+            v.setInt(R.id.flip, "setFlipInterval", (int) Math.max(40, len * 1000 / 30));
             v.setOnClickPendingIntent(R.id.flip, tap(c, id));
             AppWidgetManager.getInstance(c).updateAppWidget(id, v);
         } catch (Exception e) { android.util.Log.e("WidgetLab", "push", e); }
     }
     static void refresh(Context context) {
         Context c = context.getApplicationContext();
-        if (prefs(c).getBoolean("bg", false)) { Anim.start(c); return; }
-        c.stopService(new Intent(c, Anim.class));
+        boolean bg = prefs(c).getBoolean("bg", false);
+        if (bg || prefs(c).getBoolean("fpen", false)) Anim.start(c); else c.stopService(new Intent(c, Anim.class));
+        if (bg) return;
         new Thread(() -> {
             for (int id : AppWidgetManager.getInstance(c).getAppWidgetIds(new ComponentName(c, Widget.class))) push(c, id);
         }).start();

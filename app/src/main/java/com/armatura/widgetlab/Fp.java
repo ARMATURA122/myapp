@@ -1,63 +1,53 @@
 package com.armatura.widgetlab;
-import android.accessibilityservice.AccessibilityService;
-import android.content.*;
+import android.content.Context;
 import android.graphics.*;
 import android.os.*;
 import android.view.*;
-import android.view.accessibility.AccessibilityEvent;
 import android.widget.ImageView;
-public class Fp extends AccessibilityService {
-    static Fp live;
-    final Handler h = new Handler(Looper.getMainLooper());
-    ImageView view; volatile int run;
-    final BroadcastReceiver rx = new BroadcastReceiver() {
-        @Override public void onReceive(Context c, Intent i) {
-            if (Intent.ACTION_SCREEN_OFF.equals(i.getAction())) hide();
-            else if (Intent.ACTION_USER_PRESENT.equals(i.getAction()) || Draw.prefs(c).getBoolean("fpon", false)) show();
-        }
-    };
-    @Override protected void onServiceConnected() {
-        live = this;
-        IntentFilter f = new IntentFilter(Intent.ACTION_USER_PRESENT);
-        f.addAction(Intent.ACTION_SCREEN_ON); f.addAction(Intent.ACTION_SCREEN_OFF);
-        registerReceiver(rx, f);
+// кадры готовятся заранее, поэтому после разблокировки анимация играет без тормозов
+class Fp {
+    final Context c; final Handler h = new Handler(Looper.getMainLooper());
+    ImageView view; int run; volatile Bitmap[] frames; volatile int version;
+    Fp(Context c) { this.c = c; }
+    void prepare() {
+        int mine = ++version; frames = null;
+        new Thread(() -> {
+            try {
+                String n = Draw.prefs(c).getString("fp", "ring.py");
+                double from = Draw.loop(c, n)[0];
+                Bitmap[] f = new Bitmap[48];
+                for (int i = 0; i < f.length && mine == version; i++) f[i] = Draw.frame(c, n, from + i / 30.0, 320, 320, true);
+                if (mine == version) frames = f;
+            } catch (Exception e) { android.util.Log.e("WidgetLab", "fp", e); }
+        }).start();
     }
     void show() {
         hide();
-        int mine = run;
-        int pos = Draw.prefs(this).getInt("fppos", 0);
-        String name = Draw.prefs(this).getString("fp", "ring.py");
-        int screen = getResources().getDisplayMetrics().widthPixels;
-        int size = pos == 0 ? screen * 2 / 5 : pos == 1 ? screen * 3 / 5 : screen;
+        Bitmap[] f = frames;
+        if (f == null || !android.provider.Settings.canDrawOverlays(c)) return;
+        int pos = Draw.prefs(c).getInt("fppos", 0);
+        android.util.DisplayMetrics m = c.getResources().getDisplayMetrics();
+        int size = m.widthPixels * Draw.prefs(c).getInt("fpsize", 40) / 100;
+        if (pos == 2) size = m.widthPixels;
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(size, size,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
             PixelFormat.TRANSLUCENT);
-        lp.gravity = pos == 0 ? Gravity.END | Gravity.CENTER_VERTICAL : Gravity.CENTER;
-        view = new ImageView(this);
-        getSystemService(WindowManager.class).addView(view, lp);
-        new Thread(() -> {
-            try {
-                double from = Draw.loop(this, name)[0];
-                long begin = SystemClock.elapsedRealtime();
-                while (run == mine && SystemClock.elapsedRealtime() - begin < 2500) {
-                    Bitmap b = Draw.frame(this, name, from + (SystemClock.elapsedRealtime() - begin) / 1000.0, 400, 400, true);
-                    h.post(() -> { if (run == mine && view != null) view.setImageBitmap(b); });
-                    Thread.sleep(40);
-                }
-            } catch (Exception ignored) { }
-            h.post(() -> { if (run == mine) hide(); });
-        }).start();
+        lp.alpha = 0.8f;
+        lp.gravity = pos == 0 ? Gravity.END | Gravity.TOP : Gravity.CENTER;
+        if (pos == 0) lp.y = Math.max(0, m.heightPixels * Draw.prefs(c).getInt("fpy", 40) / 100 - size / 2);
+        view = new ImageView(c);
+        c.getSystemService(WindowManager.class).addView(view, lp);
+        int mine = run; long begin = SystemClock.uptimeMillis();
+        h.post(new Runnable() { public void run() {
+            if (mine != run || view == null) return;
+            int i = (int) ((SystemClock.uptimeMillis() - begin) * 30 / 1000);
+            if (i >= f.length) { hide(); return; }
+            view.setImageBitmap(f[i]); h.postDelayed(this, 16);
+        }});
     }
     void hide() {
         run++;
-        if (view != null) { getSystemService(WindowManager.class).removeView(view); view = null; }
-    }
-    @Override public void onAccessibilityEvent(AccessibilityEvent e) { }
-    @Override public void onInterrupt() { hide(); }
-    @Override public void onDestroy() {
-        hide(); live = null;
-        try { unregisterReceiver(rx); } catch (Exception ignored) { }
-        super.onDestroy();
+        if (view != null) { c.getSystemService(WindowManager.class).removeView(view); view = null; }
     }
 }

@@ -34,14 +34,35 @@ public class Main extends Activity {
     }
     void screen(int p, String title) {
         page = p; h.removeCallbacksAndMessages(null);
-        box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); box.setPadding(dp(16), dp(20), dp(16), dp(24));
-        ScrollView sv = new ScrollView(this); sv.setBackgroundColor(Color.BLACK); sv.addView(box); setContentView(sv);
-        LinearLayout top = row(box);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-        ImageView logo = new ImageView(this); logo.setImageResource(p == 0 ? R.drawable.icon : android.R.drawable.ic_media_previous);
-        if (p != 0) logo.setOnClickListener(v -> home());
-        top.addView(logo, dp(48), dp(48));
-        TextView t = label(top, title, 22); t.setPadding(dp(12), 0, 0, 0);
+        LinearLayout root = new LinearLayout(this); root.setOrientation(1); root.setBackgroundColor(Color.BLACK);
+        LinearLayout top = row(root); top.setGravity(Gravity.CENTER_VERTICAL); top.setPadding(dp(18), dp(16), dp(18), dp(8));
+        ImageView logo = new ImageView(this); logo.setImageResource(R.drawable.icon); top.addView(logo, dp(44), dp(44));
+        label(top, title, 24).setPadding(dp(12), 0, 0, 0);
+        box = new LinearLayout(this); box.setOrientation(1); box.setPadding(dp(12), 0, dp(12), dp(16));
+        ScrollView sv = new ScrollView(this); sv.addView(box); root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
+        LinearLayout nav = row(root); nav.setPadding(dp(8), dp(4), dp(8), dp(6));
+        button(nav, "Виджеты", p < 2, this::home);
+        button(nav, "Отпечаток", p == 3, this::finger);
+        button(nav, "Настройки", p == 2, this::settings);
+        setContentView(root);
+    }
+    LinearLayout card(String title) {
+        LinearLayout c = new LinearLayout(this); c.setOrientation(1); c.setPadding(dp(12), dp(4), dp(12), dp(10));
+        c.setBackground(shape(0xFF0E0E11, 0x33FFFFFF));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.setMargins(0, dp(8), 0, 0);
+        box.addView(c, lp); label(c, title, 17); return c;
+    }
+    void slider(LinearLayout to, String title, String key, int min, int max, int def) {
+        int cur = Draw.prefs(this).getInt(key, def);
+        TextView t = label(to, title + ": " + cur, 14);
+        SeekBar s = new SeekBar(this); s.setMax(max - min); s.setProgress(cur - min); to.addView(s, -1, dp(36));
+        s.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar b, int v, boolean user) {
+                Draw.prefs(Main.this).edit().putInt(key, v + min).apply(); t.setText(title + ": " + (v + min));
+            }
+            public void onStartTrackingTouch(SeekBar b) { }
+            public void onStopTrackingTouch(SeekBar b) { Draw.refresh(Main.this); }
+        });
     }
     LinearLayout row(LinearLayout to) { LinearLayout r = new LinearLayout(this); to.addView(r, -1, -2); return r; }
     TextView label(LinearLayout to, String s, int size) {
@@ -61,9 +82,6 @@ public class Main extends Activity {
     }
     void home() {
         screen(0, id != 0 ? "Выбери виджет" : "Мои виджеты");
-        LinearLayout tabs = row(box);
-        button(tabs, "Виджеты", true, this::home);
-        button(tabs, "Отпечаток", false, this::finger);
         String[] names = names();
         int w = (getResources().getDisplayMetrics().widthPixels - dp(32)) / 2;
         LinearLayout r = null;
@@ -93,7 +111,6 @@ public class Main extends Activity {
         });
         button(a, "Импорт .py / GIF", false, () -> pick(1));
         button(b, "Моё фото", false, () -> pick(2));
-        button(b, "Настройки", false, this::settings);
     }
     String[] names() {
         String[] n = Draw.dir(this).list((d, s) -> s.endsWith(".py") || s.endsWith(".gif"));
@@ -102,8 +119,14 @@ public class Main extends Activity {
     void finger() {
         screen(3, "Отпечаток");
         SharedPreferences p = Draw.prefs(this);
-        label(box, "Анимация появляется после разблокировки. Включи службу WidgetLab в специальных возможностях.", 14);
-        button(box, "Открыть спец. возможности", true, () -> startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+        label(box, "Анимация играет после разблокировки возле боковой кнопки.", 14);
+        Switch en = new Switch(this); en.setText("Включить (в шторке будет уведомление)"); en.setTextColor(Color.WHITE);
+        en.setChecked(p.getBoolean("fpen", false)); box.addView(en, -1, dp(56));
+        en.setOnCheckedChangeListener((v, on) -> {
+            p.edit().putBoolean("fpen", on).apply(); Draw.refresh(this);
+            if (on && !android.provider.Settings.canDrawOverlays(this))
+                startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
+        });
         String cur = p.getString("fp", "ring.py");
         LinearLayout r = null;
         String[] all = names();
@@ -113,7 +136,7 @@ public class Main extends Activity {
             ImageView c = new ImageView(this);
             c.setBackground(shape(0xFF0C0C0E, n.equals(cur) ? 0xFFFF2030 : 0x55FFFFFF));
             c.setImageBitmap(Draw.frame(this, n, 4.0, 200, 200, true));
-            c.setOnClickListener(v -> { p.edit().putString("fp", n).apply(); finger(); });
+            c.setOnClickListener(v -> { p.edit().putString("fp", n).apply(); Draw.refresh(this); finger(); });
             r.addView(c, dp(104), dp(104));
         }
         button(box, "Импорт GIF или .py", false, () -> pick(1));
@@ -124,16 +147,19 @@ public class Main extends Activity {
             int k = i;
             button(pos, pn[i], p.getInt("fppos", 0) == i, () -> { p.edit().putInt("fppos", k).apply(); finger(); });
         }
+        slider(box, "Размер, % ширины экрана", "fpsize", 20, 100, 40);
+        slider(box, "Высота кнопки, % сверху", "fpy", 10, 90, 40);
         Switch sw = new Switch(this); sw.setText("Показывать и при включении экрана"); sw.setTextColor(Color.WHITE);
         sw.setChecked(p.getBoolean("fpon", false)); box.addView(sw, -1, dp(60));
         sw.setOnCheckedChangeListener((v, on) -> p.edit().putBoolean("fpon", on).apply());
-        button(box, "Проверить", true, () -> { if (Fp.live != null) Fp.live.show(); else toast("Сначала включи службу"); });
+        button(box, "Проверить", true, () -> { if (Anim.live != null && android.provider.Settings.canDrawOverlays(this)) Anim.live.fp.show(); else toast("Включи переключатель и разреши показ поверх окон"); });
     }
     void write(File f, String s) { try { Files.write(f.toPath(), s.getBytes("UTF-8")); } catch (Exception e) { toast(e.toString()); } }
     void open(String n) {
         screen(1, "Виджет");
         File f = new File(Draw.dir(this), n);
         ImageView img = new ImageView(this); box.addView(img, -1, getResources().getDisplayMetrics().widthPixels - dp(32));
+        LinearLayout main = box; box = card("Размер и положение");
         float z = Draw.prefs(this).getFloat("z" + n, 1f);
         TextView zl = label(box, "Масштаб: " + Math.round(z * 100) + "%", 16);
         SeekBar bar = new SeekBar(this); bar.setMax(250); bar.setProgress(Math.round(z * 100) - 50); box.addView(bar, -1, dp(40));
@@ -144,7 +170,13 @@ public class Main extends Activity {
             public void onStartTrackingTouch(SeekBar s) { }
             public void onStopTrackingTouch(SeekBar s) { Draw.refresh(Main.this); }
         });
-        label(box, "Фон", 16);
+        slider(box, "Сдвиг влево / вправо", "ox" + n, -150, 150, 0);
+        slider(box, "Сдвиг вверх / вниз", "oy" + n, -150, 150, 0);
+        box = main; box = card("Оформление");
+        label(box, "Рамка", 14);
+        choices("br" + n, new String[] {"Без рамки", "Белая", "Красная", "Синяя", "Свой"},
+            new String[] {"", "#ffffff", "#ff2030", "#2f7bff", null});
+        label(box, "Фон", 14);
         choices("bk" + n, new String[] {"Прозрачный", "Стекло", "Чёрный", "Белый", "Свой"},
             new String[] {"#00000000", "#66000000", "#05070b", "#ffffff", null});
         label(box, "Цвет анимации", 16);
@@ -157,6 +189,7 @@ public class Main extends Activity {
             int k = i;
             button(fits, fn[i], false, () -> { Draw.prefs(this).edit().putInt("fit" + n, k).apply(); Draw.refresh(this); toast(fn[k]); });
         }
+        box = main;
         button(box, id != 0 ? "Поставить этот виджет" : "Добавить на главный экран", true, () -> {
             if (id != 0) {
                 Draw.prefs(this).edit().putString("w" + id, n).apply();

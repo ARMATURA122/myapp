@@ -1,16 +1,15 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+  <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
   <application android:name="com.chaquo.python.android.PyApplication" android:label="WidgetLab" android:icon="@drawable/icon"
       android:theme="@android:style/Theme.Material.NoActionBar">
     <activity android:name=".Main" android:exported="true">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
       <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE"/></intent-filter>
     </activity>
-    <service android:name=".Anim"/>
-    <service android:name=".Fp" android:exported="true" android:label="WidgetLab: анимация разблокировки"
-        android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-      <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
-      <meta-data android:name="android.accessibilityservice" android:resource="@xml/fp"/>
+    <service android:name=".Anim" android:foregroundServiceType="specialUse">
+      <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="widget and unlock animation"/>
     </service>
     <receiver android:name=".Widget" android:exported="true">
       <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
