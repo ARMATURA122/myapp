@@ -13,6 +13,7 @@ import java.io.*;
 import java.nio.file.*;
 import java.util.Arrays;
 public class Main extends Activity {
+    final java.util.concurrent.ExecutorService work = java.util.concurrent.Executors.newSingleThreadExecutor();
     int id, page; LinearLayout box; Handler h = new Handler(Looper.getMainLooper()); Runnable tick;
     @Override public void onCreate(Bundle s) {
         super.onCreate(s);
@@ -24,8 +25,9 @@ public class Main extends Activity {
                 if (n.endsWith(".py") && !f.exists()) try (InputStream in = getAssets().open("widgets/" + n)) { Files.copy(in, f.toPath()); }
             }
         } catch (Exception e) { toast(e.toString()); }
+        WindowManager.LayoutParams wl = getWindow().getAttributes(); wl.preferredRefreshRate = 120f; getWindow().setAttributes(wl);
         Draw.refresh(this);
-        home();
+        if (getIntent().getBooleanExtra("clock", false)) clock(); else home();
     }
     int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
     void toast(String m) { Toast.makeText(this, m, Toast.LENGTH_LONG).show(); }
@@ -42,8 +44,9 @@ public class Main extends Activity {
         ScrollView sv = new ScrollView(this); sv.addView(box); root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
         LinearLayout nav = row(root); nav.setPadding(dp(8), dp(4), dp(8), dp(6));
         button(nav, "Виджеты", p < 2, this::home);
-        button(nav, "Отпечаток", p == 3, this::finger);
-        button(nav, "Настройки", p == 2, this::settings);
+        button(nav, "Часы", p == 4, this::clock).setTextSize(13);
+        button(nav, "Отпечаток", p == 3, this::finger).setTextSize(13);
+        button(nav, "Настройки", p == 2, this::settings).setTextSize(12);
         setContentView(root);
     }
     LinearLayout card(String title) {
@@ -95,13 +98,14 @@ public class Main extends Activity {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(w - dp(10), w - dp(10));
             lp.setMargins(dp(5), dp(5), dp(5), dp(5)); r.addView(c, lp);
         }
-        // миниатюры рисуются по одной, чтобы экран не зависал
-        int[] i = {0};
-        tick = () -> {
-            if (i[0] >= names.length) return;
-            cards[i[0]].setImageBitmap(Draw.frame(this, names[i[0]], 4.0)); i[0]++; h.postDelayed(tick, 30);
-        };
-        h.postDelayed(tick, 50);
+        for (int k = 0; k < names.length; k++) {
+            String n = names[k]; ImageView c = cards[k];
+            work.execute(() -> {
+                if (page != 0) return;
+                Bitmap bm = Draw.thumbs.computeIfAbsent(n, key -> Draw.frame(this, key, 4.0));
+                h.post(() -> c.setImageBitmap(bm));
+            });
+        }
         label(box, "Добавить своё", 16);
         LinearLayout a = row(box), b = row(box);
         button(a, "+ Новый код", false, () -> {
@@ -220,8 +224,11 @@ public class Main extends Activity {
         ed[0].setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         button(box, "Удалить виджет", false, () -> new AlertDialog.Builder(this).setMessage("Удалить этот виджет?")
             .setPositiveButton("Удалить", (d, w) -> { f.delete(); home(); }).setNegativeButton("Отмена", null).show());
-        tick = () -> { img.setImageBitmap(Draw.frame(this, n, SystemClock.elapsedRealtime() / 1000.0)); h.postDelayed(tick, 120); };
-        tick.run();
+        tick = () -> work.execute(() -> {
+            Bitmap bm = Draw.frame(this, n, SystemClock.elapsedRealtime() / 1000.0);
+            h.post(() -> { if (page == 1 && img.isAttachedToWindow()) { img.setImageBitmap(bm); h.postDelayed(tick, 16); } });
+        });
+        h.post(tick);
     }
     void mark(TextView b, boolean on) {
         b.setTextColor(on ? Color.BLACK : Color.WHITE);
@@ -229,7 +236,7 @@ public class Main extends Activity {
     }
     // подсвечивает выбранный вариант; незнакомое значение означает «Свой»
     void marks(TextView[] b, String key, String[] values) {
-        String def = !key.startsWith("bk") ? "" : key.endsWith(".gif") ? "#00000000" : "#05070b";
+        String def = key.equals("ckc1") ? "#ffffff" : key.equals("ckc2") ? "#ff2030" : key.equals("ckbg") ? "#00000000" : !key.startsWith("bk") ? "" : key.endsWith(".gif") ? "#00000000" : "#05070b";
         String cur = Draw.prefs(this).getString(key, def);
         int sel = values.length - 1;
         for (int i = 0; i < values.length; i++) if (cur.equalsIgnoreCase(values[i])) sel = i;
@@ -254,6 +261,48 @@ public class Main extends Activity {
         marks(all, key, values);
     }
     void save(String key, String value) { Draw.prefs(this).edit().putString(key, value).apply(); Draw.refresh(this); }
+    void options(String key, String... names) {
+        TextView[] all = new TextView[names.length];
+        LinearLayout r = null;
+        for (int i = 0; i < names.length; i++) {
+            if (i % 3 == 0) r = row(box);
+            int k = i;
+            all[i] = button(r, names[i], Draw.prefs(this).getInt(key, 0) == i, () -> {
+                Draw.prefs(this).edit().putInt(key, k).apply(); Draw.refresh(this);
+                for (int q = 0; q < all.length; q++) mark(all[q], q == k);
+            });
+        }
+    }
+    void clock() {
+        screen(4, "Часы");
+        ImageView img = new ImageView(this); img.setBackground(shape(0xFF1B1B20, 0x55FFFFFF)); box.addView(img, -1, dp(190));
+        button(box, "Добавить часы на экран", true, () -> {
+            if (!AppWidgetManager.getInstance(this).requestPinAppWidget(new ComponentName(this, Clock.class), null, null))
+                toast("Добавь «WidgetLab часы» вручную");
+        });
+        LinearLayout main = box;
+        box = card("Шрифт"); options("ckstyle", "Готика", "Пиксель", "Контур", "Жирный", "Классика", "Свой");
+        button(box, "Загрузить свой шрифт .ttf", false, () -> pick(3));
+        box = main; box = card("Цвет и градиент");
+        String[] cn = {"Белый", "Красный", "Синий", "Чёрный", "Свой"};
+        String[] cv = {"#ffffff", "#ff2030", "#2f7bff", "#000000", null};
+        label(box, "Первый цвет", 14); choices("ckc1", cn, cv);
+        label(box, "Второй цвет", 14); choices("ckc2", cn, cv);
+        options("ckdir", "Сверху вниз", "Слева направо", "По диагонали");
+        label(box, "Фон", 14); choices("ckbg", new String[] {"Прозрачный", "Стекло", "Чёрный", "Белый", "Свой"},
+            new String[] {"#00000000", "#66000000", "#000000", "#ffffff", null});
+        box = main; box = card("Фото");
+        button(box, "Выбрать фото (лучше PNG без фона)", false, () -> pick(4));
+        options("ckphoto", "Без фото", "Между", "На фоне");
+        slider(box, "Размер фото", "cksize", 30, 150, 100);
+        slider(box, "Наклон фото", "cktilt", -45, 45, -15);
+        box = main;
+        tick = () -> work.execute(() -> {
+            Bitmap bm = Clock.render(this, 800, 400);
+            h.post(() -> { if (page == 4 && img.isAttachedToWindow()) { img.setImageBitmap(bm); h.postDelayed(tick, 400); } });
+        });
+        h.post(tick);
+    }
     void settings() {
         screen(2, "Настройки");
         Switch bg = new Switch(this); bg.setText("Фоновый режим (плавнее и живые часы, но есть уведомление)");
@@ -269,7 +318,7 @@ public class Main extends Activity {
             Draw.refresh(this); home();
         });
     }
-    void pick(int code) { startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType(code == 2 ? "image/*" : "*/*"), code); }
+    void pick(int code) { startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType(code == 2 || code == 4 ? "image/*" : "*/*"), code); }
     @Override protected void onActivityResult(int code, int res, Intent d) {
         if (res != RESULT_OK || d == null) return;
         Uri u = d.getData();
@@ -277,12 +326,12 @@ public class Main extends Activity {
             in.mark(4);
             boolean gif = in.read() == 'G' && in.read() == 'I' && in.read() == 'F';
             in.reset();
-            File f = code == 2 ? new File(getFilesDir(), "photo")
+            File f = code > 1 ? new File(getFilesDir(), code == 2 ? "photo" : code == 3 ? "font.ttf" : "clockphoto")
                 : new File(Draw.dir(this), "import" + System.currentTimeMillis() + (gif ? ".gif" : ".py"));
             Files.copy(in, f.toPath(), StandardCopyOption.REPLACE_EXISTING); toast("Добавлено");
         } catch (Exception e) { toast(e.toString()); }
-        Draw.refresh(this); home();
+        Draw.refresh(this); if (code > 2) clock(); else home();
     }
     @Override public void onBackPressed() { if (page != 0) home(); else super.onBackPressed(); }
-    @Override protected void onDestroy() { h.removeCallbacksAndMessages(null); super.onDestroy(); }
+    @Override protected void onDestroy() { h.removeCallbacksAndMessages(null); work.shutdownNow(); super.onDestroy(); }
 }

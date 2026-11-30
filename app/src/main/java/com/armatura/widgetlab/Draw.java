@@ -136,8 +136,11 @@ class Draw {
             AppWidgetManager.getInstance(c).updateAppWidget(id, v);
         } catch (Exception e) { android.util.Log.e("WidgetLab", "push", e); }
     }
+    static final java.util.concurrent.ConcurrentHashMap<String, Bitmap> thumbs = new java.util.concurrent.ConcurrentHashMap<>();
+    static Bitmap photoCache; static long photoTime;
     static void refresh(Context context) {
         Context c = context.getApplicationContext();
+        thumbs.clear(); Clock.update(c);
         boolean bg = prefs(c).getBoolean("bg", false);
         if (bg || prefs(c).getBoolean("fpen", false)) Anim.start(c); else c.stopService(new Intent(c, Anim.class));
         if (bg) return;
@@ -147,14 +150,19 @@ class Draw {
     }
     static float f(JSONArray a, int i) throws Exception { return (float) a.getDouble(i); }
     static void photo(Context c, Canvas cv, Paint p) {
-        String path = new File(c.getFilesDir(), "photo").getPath();
-        BitmapFactory.Options o = new BitmapFactory.Options();
-        o.inJustDecodeBounds = true; BitmapFactory.decodeFile(path, o);
-        o.inSampleSize = Math.max(1, Math.min(o.outWidth, o.outHeight) / 400);
-        o.inJustDecodeBounds = false;
-        Bitmap b = BitmapFactory.decodeFile(path, o);
+        File file = new File(c.getFilesDir(), "photo");
+        if (photoCache == null || photoTime != file.lastModified()) { photoCache = load(file, 400); photoTime = file.lastModified(); }
+        Bitmap b = photoCache;
         if (b == null) return;
         int n = Math.min(b.getWidth(), b.getHeight()), x = (b.getWidth() - n) / 2, y = (b.getHeight() - n) / 2;
         cv.drawBitmap(b, new Rect(x, y, x + n, y + n), new Rect(0, 0, 400, 400), p);
+    }
+    static Bitmap load(File file, int max) {
+        String path = file.getPath();
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inJustDecodeBounds = true; BitmapFactory.decodeFile(path, o);
+        o.inSampleSize = Math.max(1, Math.min(o.outWidth, o.outHeight) / max);
+        o.inJustDecodeBounds = false;
+        return BitmapFactory.decodeFile(path, o);
     }
 }

@@ -15,8 +15,8 @@ class Fp {
             try {
                 String n = Draw.prefs(c).getString("fp", "ring.py");
                 double from = Draw.loop(c, n)[0];
-                Bitmap[] f = new Bitmap[48];
-                for (int i = 0; i < f.length && mine == version; i++) f[i] = Draw.frame(c, n, from + i / 30.0, 320, 320, true);
+                Bitmap[] f = new Bitmap[90];
+                for (int i = 0; i < f.length && mine == version; i++) f[i] = Draw.frame(c, n, from + i / 60.0, 256, 256, true);
                 if (mine == version) frames = f;
             } catch (Exception e) { android.util.Log.e("WidgetLab", "fp", e); }
         }).start();
@@ -34,6 +34,7 @@ class Fp {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
             PixelFormat.TRANSLUCENT);
         lp.alpha = 0.8f;
+        lp.preferredRefreshRate = 120f;
         lp.gravity = pos == 0 ? Gravity.END | Gravity.TOP : Gravity.CENTER;
         if (pos == 0) lp.y = Math.max(0, m.heightPixels * Draw.prefs(c).getInt("fpy", 40) / 100 - size / 2);
         view = new ImageView(c);
@@ -41,9 +42,9 @@ class Fp {
         int mine = run; long begin = SystemClock.uptimeMillis();
         h.post(new Runnable() { public void run() {
             if (mine != run || view == null) return;
-            int i = (int) ((SystemClock.uptimeMillis() - begin) * 30 / 1000);
+            int i = (int) ((SystemClock.uptimeMillis() - begin) * 60 / 1000);
             if (i >= f.length) { hide(); return; }
-            view.setImageBitmap(f[i]); h.postDelayed(this, 16);
+            view.setImageBitmap(f[i]); view.postOnAnimation(this);
         }});
     }
     void hide() {
