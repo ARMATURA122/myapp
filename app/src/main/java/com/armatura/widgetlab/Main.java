@@ -185,9 +185,13 @@ public class Main extends Activity {
         label(box, "Размер на виджете", 16);
         LinearLayout fits = row(box);
         String[] fn = {"Вписать", "Заполнить"};
+        TextView[] fb = new TextView[2];
         for (int i = 0; i < 2; i++) {
             int k = i;
-            button(fits, fn[i], false, () -> { Draw.prefs(this).edit().putInt("fit" + n, k).apply(); Draw.refresh(this); toast(fn[k]); });
+            fb[i] = button(fits, fn[i], Draw.prefs(this).getInt("fit" + n, 0) == i, () -> {
+                Draw.prefs(this).edit().putInt("fit" + n, k).apply(); Draw.refresh(this);
+                for (int q = 0; q < 2; q++) mark(fb[q], q == k);
+            });
         }
         box = main;
         button(box, id != 0 ? "Поставить этот виджет" : "Добавить на главный экран", true, () -> {
@@ -219,21 +223,35 @@ public class Main extends Activity {
         tick = () -> { img.setImageBitmap(Draw.frame(this, n, SystemClock.elapsedRealtime() / 1000.0)); h.postDelayed(tick, 120); };
         tick.run();
     }
+    void mark(TextView b, boolean on) {
+        b.setTextColor(on ? Color.BLACK : Color.WHITE);
+        b.setBackground(shape(on ? 0xFFEDEDF2 : 0xFF141416, on ? 0xFFFF2030 : 0x66FFFFFF));
+    }
+    // подсвечивает выбранный вариант; незнакомое значение означает «Свой»
+    void marks(TextView[] b, String key, String[] values) {
+        String def = !key.startsWith("bk") ? "" : key.endsWith(".gif") ? "#00000000" : "#05070b";
+        String cur = Draw.prefs(this).getString(key, def);
+        int sel = values.length - 1;
+        for (int i = 0; i < values.length; i++) if (cur.equalsIgnoreCase(values[i])) sel = i;
+        for (int i = 0; i < b.length; i++) mark(b[i], i == sel);
+    }
     void choices(String key, String[] names, String[] values) {
         HorizontalScrollView sc = new HorizontalScrollView(this); box.addView(sc, -1, -2);
         LinearLayout r = new LinearLayout(this); sc.addView(r);
+        TextView[] all = new TextView[names.length];
         for (int i = 0; i < names.length; i++) {
             String val = values[i];
-            TextView b = button(r, names[i], false, () -> {
-                if (val != null) { save(key, val); return; }
+            TextView b = all[i] = button(r, names[i], false, () -> {
+                if (val != null) { save(key, val); marks(all, key, values); return; }
                 EditText e = new EditText(this); e.setHint("#00ff88");
                 new AlertDialog.Builder(this).setTitle("Цвет").setView(e).setPositiveButton("OK", (d, w) -> {
                     String s = e.getText().toString().trim();
-                    try { Color.parseColor(s); save(key, s); } catch (Exception x) { toast("Нужен формат #rrggbb"); }
+                    try { Color.parseColor(s); save(key, s); marks(all, key, values); } catch (Exception x) { toast("Нужен формат #rrggbb"); }
                 }).show();
             });
             b.setLayoutParams(new LinearLayout.LayoutParams(dp(120), dp(48)));
         }
+        marks(all, key, values);
     }
     void save(String key, String value) { Draw.prefs(this).edit().putString(key, value).apply(); Draw.refresh(this); }
     void settings() {
