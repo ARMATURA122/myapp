@@ -118,35 +118,41 @@ class Draw {
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
     // анимация без фонового режима: кадры крутит сам лаунчер
-    static synchronized void push(Context c, int id) {
+    static void push(Context c, int id) {
         try {
             String n = widget(c, id);
             double[] l = loop(c, n);
             double start = l[0], len = l[1];
             RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.flip);
             v.removeAllViews(R.id.flip);
-            int[] z = size(c, id, 230);
-            for (int i = 0; i < 30; i++) {
+            int count = (int) Math.max(12, Math.min(60, len * 15));
+            // больше кадров = меньше размер, чтобы уложиться в лимит памяти виджета
+            int[] z = size(c, id, (int) Math.min(300, Math.sqrt(8000000.0 / 4 / count)));
+            for (int i = 0; i < count; i++) {
                 RemoteViews fr = new RemoteViews(c.getPackageName(), R.layout.frame);
-                fr.setImageViewBitmap(R.id.img, frame(c, n, start + len * i / 30, z[0], z[1]));
+                fr.setImageViewBitmap(R.id.img, frame(c, n, start + len * i / count, z[0], z[1]));
                 v.addView(R.id.flip, fr);
             }
-            v.setInt(R.id.flip, "setFlipInterval", (int) Math.max(40, len * 1000 / 30));
+            v.setInt(R.id.flip, "setFlipInterval", (int) Math.max(33, len * 1000 / count));
             v.setOnClickPendingIntent(R.id.flip, tap(c, id));
             AppWidgetManager.getInstance(c).updateAppWidget(id, v);
         } catch (Exception e) { android.util.Log.e("WidgetLab", "push", e); }
     }
     static final java.util.concurrent.ConcurrentHashMap<String, Bitmap> thumbs = new java.util.concurrent.ConcurrentHashMap<>();
     static Bitmap photoCache; static long photoTime;
-    static void refresh(Context context) {
+    static final java.util.concurrent.ScheduledExecutorService jobs = java.util.concurrent.Executors.newSingleThreadScheduledExecutor();
+    static java.util.concurrent.Future<?> pending;
+    // всё тяжёлое идёт в одном фоновом потоке; частые изменения объединяются
+    static synchronized void refresh(Context context) {
         Context c = context.getApplicationContext();
-        thumbs.clear(); Clock.update(c);
-        boolean bg = prefs(c).getBoolean("bg", false);
-        if (bg || prefs(c).getBoolean("fpen", false)) Anim.start(c); else c.stopService(new Intent(c, Anim.class));
-        if (bg) return;
-        new Thread(() -> {
+        thumbs.clear();
+        if (prefs(c).getBoolean("fpen", false)) Anim.start(c); else c.stopService(new Intent(c, Anim.class));
+        if (Island.live != null) Island.live.update();
+        if (pending != null) pending.cancel(false);
+        pending = jobs.schedule(() -> {
+            Clock.update(c);
             for (int id : AppWidgetManager.getInstance(c).getAppWidgetIds(new ComponentName(c, Widget.class))) push(c, id);
-        }).start();
+        }, 300, java.util.concurrent.TimeUnit.MILLISECONDS);
     }
     static float f(JSONArray a, int i) throws Exception { return (float) a.getDouble(i); }
     static void photo(Context c, Canvas cv, Paint p) {

@@ -226,7 +226,7 @@ public class Main extends Activity {
             .setPositiveButton("Удалить", (d, w) -> { f.delete(); home(); }).setNegativeButton("Отмена", null).show());
         tick = () -> work.execute(() -> {
             Bitmap bm = Draw.frame(this, n, SystemClock.elapsedRealtime() / 1000.0);
-            h.post(() -> { if (page == 1 && img.isAttachedToWindow()) { img.setImageBitmap(bm); h.postDelayed(tick, 16); } });
+            h.post(() -> { if (page == 1 && img.isAttachedToWindow()) { img.setImageBitmap(bm); h.postDelayed(tick, 33); } });
         });
         h.post(tick);
     }
@@ -305,18 +305,23 @@ public class Main extends Activity {
     }
     void settings() {
         screen(2, "Настройки");
-        Switch bg = new Switch(this); bg.setText("Фоновый режим (плавнее и живые часы, но есть уведомление)");
-        bg.setTextColor(Color.WHITE); bg.setChecked(Draw.prefs(this).getBoolean("bg", false)); box.addView(bg, -1, dp(72));
-        label(box, "Текст в анимации", 16); EditText a = field(Draw.prefs(this).getString("text", "balance"));
-        label(box, "Цвет (#rrggbb)", 16); EditText b = field(Draw.prefs(this).getString("color", "#2f7bff"));
-        label(box, "Кадров в секунду в фоновом режиме (1–15)", 16); EditText c = field("" + Draw.prefs(this).getInt("fps", 8));
+        SharedPreferences p = Draw.prefs(this);
+        LinearLayout main = box; box = card("Динамический островок");
+        Switch is = new Switch(this); is.setText("Показывать музыку сверху"); is.setTextColor(Color.WHITE);
+        is.setChecked(p.getBoolean("isl", false)); box.addView(is, -1, dp(52));
+        is.setOnCheckedChangeListener((v, on) -> { p.edit().putBoolean("isl", on).apply(); Draw.refresh(this); });
+        button(box, "1. Разрешить поверх приложений", false, () -> startActivity(new Intent(
+            android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))));
+        button(box, "2. Доступ к уведомлениям (для музыки)", false, () -> startActivity(new Intent(
+            android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
+        slider(box, "Отступ сверху", "isy", 0, 80, 4);
+        box = main; box = card("Текст и цвет анимаций");
+        EditText a = field(p.getString("text", "balance")), b = field(p.getString("color", "#2f7bff"));
         button(box, "Сохранить", true, () -> {
-            int fps = 8;
-            try { fps = Math.max(1, Math.min(15, Integer.parseInt(c.getText().toString().trim()))); } catch (Exception ignored) { }
-            Draw.prefs(this).edit().putBoolean("bg", bg.isChecked()).putString("text", a.getText().toString())
-                .putString("color", b.getText().toString().trim()).putInt("fps", fps).apply();
+            p.edit().putString("text", a.getText().toString()).putString("color", b.getText().toString().trim()).apply();
             Draw.refresh(this); home();
         });
+        box = main;
     }
     void pick(int code) { startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType(code == 2 || code == 4 ? "image/*" : "*/*"), code); }
     @Override protected void onActivityResult(int code, int res, Intent d) {

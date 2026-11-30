@@ -6,11 +6,7 @@ public class Widget extends AppWidgetProvider {
         onUpdate(c, m, new int[] { id });
     }
     @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
-        if (Draw.prefs(c).getBoolean("bg", false)) {
-            try { Anim.start(c); } catch (Exception ignored) { }
-            return;
-        }
         PendingResult r = goAsync();
-        new Thread(() -> { try { for (int id : ids) Draw.push(c, id); } finally { r.finish(); } }).start();
+        Draw.jobs.execute(() -> { try { for (int id : ids) Draw.push(c, id); } finally { r.finish(); } });
     }
 }

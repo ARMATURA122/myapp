@@ -7,9 +7,15 @@ import android.widget.ImageView;
 // кадры готовятся заранее, поэтому после разблокировки анимация играет без тормозов
 class Fp {
     final Context c; final Handler h = new Handler(Looper.getMainLooper());
-    ImageView view; int run; volatile Bitmap[] frames; volatile int version;
+    ImageView view; int run; volatile Bitmap[] frames; volatile int version; String last;
     Fp(Context c) { this.c = c; }
     void prepare() {
+        String name = Draw.prefs(c).getString("fp", "ring.py");
+        StringBuilder key = new StringBuilder(name + new java.io.File(Draw.dir(c), name).lastModified());
+        for (String k : new String[] {"z", "ox", "oy", "fit", "tint", "bk", "br"}) key.append(Draw.prefs(c).getAll().get(k + name));
+        key.append(Draw.prefs(c).getString("text", "")).append(Draw.prefs(c).getString("color", ""));
+        if (key.toString().equals(last)) return;
+        last = key.toString();
         int mine = ++version; frames = null;
         new Thread(() -> {
             try {
