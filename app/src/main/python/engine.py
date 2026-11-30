@@ -16,7 +16,15 @@ def render(path, t, text, color):
     if path not in cache or cache[path][0] != m:
         env = {}
         exec(compile(open(path, encoding="utf-8").read(), os.path.basename(path), "exec"), env)
-        cache[path] = (m, env["draw"])
+        cache[path] = (m, env["draw"], env.get("LOOP", (0, 4)))
     c = Canvas()
     cache[path][1](c, t, {"text": text or " ", "color": color})
     return json.dumps(c.items)
+
+def loop(path):
+    try:
+        render(path, 0, "x", "#ffffff")
+        a, b = cache[path][2]
+        return "%f,%f" % (a, b)
+    except Exception:
+        return "0,4"

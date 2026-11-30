@@ -1,5 +1,7 @@
 import math, random
 
+LOOP = (2.6, 6.98)
+
 def draw(c, t, o):
     p = t % 12
     k = max(0, min(1, p / 2.5, (12 - p) / 1.5))   # сборка и распад

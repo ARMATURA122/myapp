@@ -29,10 +29,8 @@ public class Anim extends Service {
                 long begin = SystemClock.elapsedRealtime();
                 for (int id : ids) {
                     RemoteViews v = new RemoteViews(getPackageName(), R.layout.widget);
-                    v.setImageViewBitmap(R.id.img, Draw.frame(Anim.this, Draw.prefs(Anim.this).getString("w" + id, "yinyang.py"), begin / 1000.0));
-                    v.setOnClickPendingIntent(R.id.img, PendingIntent.getActivity(Anim.this, id,
-                        new Intent(Anim.this, Main.class).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id),
-                        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+                    v.setImageViewBitmap(R.id.img, Draw.frame(Anim.this, Draw.widget(Anim.this, id), begin / 1000.0));
+                    v.setOnClickPendingIntent(R.id.img, Draw.tap(Anim.this, id));
                     m.updateAppWidget(id, v);
                 }
                 wait = Math.max(20, 1000 / Draw.prefs(Anim.this).getInt("fps", 8) - (SystemClock.elapsedRealtime() - begin));

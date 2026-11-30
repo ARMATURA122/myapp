@@ -1,5 +1,8 @@
 package com.armatura.widgetlab;
+import android.app.PendingIntent;
+import android.appwidget.AppWidgetManager;
 import android.content.*;
+import android.widget.RemoteViews;
 import android.graphics.*;
 import com.chaquo.python.Python;
 import org.json.JSONArray;
@@ -14,6 +17,9 @@ class Draw {
         p.setColor(0xFF05070B);
         cv.drawRoundRect(0, 0, 400, 400, 36, 36, p);
         p.setTypeface(Typeface.MONOSPACE);
+        float z = prefs(c).getFloat("z" + name, 1f);
+        cv.save();
+        cv.scale(z, z, 200, 200);
         try {
             SharedPreferences s = prefs(c);
             String json = Python.getInstance().getModule("engine").callAttr("render",
@@ -34,12 +40,52 @@ class Draw {
                 else if (k.equals("l")) { p.setStrokeWidth(f(a, 6)); cv.drawLine(x, y, f(a, 4), f(a, 5), p); }
             }
         } catch (Exception e) {
+            cv.restore(); cv.save();
             p.setColor(Color.RED); p.setTextSize(15); p.setTextAlign(Paint.Align.LEFT);
             String m = String.valueOf(e.getMessage());
             for (int i = 0; i * 40 < m.length() && i < 18; i++)
                 cv.drawText(m.substring(i * 40, Math.min(m.length(), i * 40 + 40)), 12, 40 + i * 20, p);
         }
+        cv.restore();
         return b;
+    }
+    static String widget(Context c, int id) {
+        String n = prefs(c).getString("w" + id, null);
+        if (n == null) {
+            n = prefs(c).getString("pending", "yinyang.py");
+            prefs(c).edit().putString("w" + id, n).apply();
+        }
+        return n;
+    }
+    static PendingIntent tap(Context c, int id) {
+        return PendingIntent.getActivity(c, id, new Intent(c, Main.class).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id),
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+    // анимация без фонового режима: кадры крутит сам лаунчер
+    static synchronized void push(Context c, int id) {
+        try {
+            String n = widget(c, id);
+            String[] l = Python.getInstance().getModule("engine").callAttr("loop", new File(dir(c), n).getPath()).toString().split(",");
+            double start = Double.parseDouble(l[0]), len = Double.parseDouble(l[1]);
+            RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.flip);
+            v.removeAllViews(R.id.flip);
+            for (int i = 0; i < 20; i++) {
+                RemoteViews fr = new RemoteViews(c.getPackageName(), R.layout.frame);
+                fr.setImageViewBitmap(R.id.img, Bitmap.createScaledBitmap(frame(c, n, start + len * i / 20), 260, 260, true));
+                v.addView(R.id.flip, fr);
+            }
+            v.setInt(R.id.flip, "setFlipInterval", (int) Math.max(60, len * 50));
+            v.setOnClickPendingIntent(R.id.flip, tap(c, id));
+            AppWidgetManager.getInstance(c).updateAppWidget(id, v);
+        } catch (Exception e) { android.util.Log.e("WidgetLab", "push", e); }
+    }
+    static void refresh(Context context) {
+        Context c = context.getApplicationContext();
+        if (prefs(c).getBoolean("bg", false)) { Anim.start(c); return; }
+        c.stopService(new Intent(c, Anim.class));
+        new Thread(() -> {
+            for (int id : AppWidgetManager.getInstance(c).getAppWidgetIds(new ComponentName(c, Widget.class))) push(c, id);
+        }).start();
     }
     static float f(JSONArray a, int i) throws Exception { return (float) a.getDouble(i); }
     static void photo(Context c, Canvas cv, Paint p) {
