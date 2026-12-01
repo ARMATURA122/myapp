@@ -1,15 +1,31 @@
 package com.armatura.widgetlab;
 import android.graphics.*;
+import android.media.MediaPlayer;
 import android.os.SystemClock;
 import android.service.wallpaper.WallpaperService;
 import android.view.SurfaceHolder;
-// живые обои: играют любую анимацию из мастерской, пока экран виден
+import java.io.File;
+// живые обои: анимации из мастерской или видео mp4
 public class Wall extends WallpaperService {
     @Override public Engine onCreateEngine() {
         return new Engine() {
-            volatile boolean run; Thread th;
-            @Override public void onVisibilityChanged(boolean visible) { if (visible) start(); else stop(); }
-            @Override public void onSurfaceDestroyed(SurfaceHolder holder) { stop(); super.onSurfaceDestroyed(holder); }
+            volatile boolean run; Thread th; MediaPlayer mp;
+            boolean video() { return Draw.prefs(Wall.this).getBoolean("wpv", false) && new File(getFilesDir(), "wallpaper.mp4").exists(); }
+            @Override public void onVisibilityChanged(boolean visible) {
+                if (video()) {
+                    stop();
+                    try {
+                        if (mp == null) {
+                            mp = new MediaPlayer(); mp.setSurface(getSurfaceHolder().getSurface());
+                            mp.setDataSource(new File(getFilesDir(), "wallpaper.mp4").getPath());
+                            mp.setLooping(true); mp.setVolume(0, 0); mp.prepare();
+                        }
+                        if (visible) mp.start(); else mp.pause();
+                    } catch (Exception e) { release(); }
+                } else { release(); if (visible) start(); else stop(); }
+            }
+            @Override public void onSurfaceDestroyed(SurfaceHolder holder) { stop(); release(); super.onSurfaceDestroyed(holder); }
+            void release() { if (mp != null) { try { mp.release(); } catch (Exception ignored) { } mp = null; } }
             void stop() { run = false; }
             void start() {
                 stop(); run = true;
@@ -33,7 +49,7 @@ public class Wall extends WallpaperService {
                 });
                 th.start();
             }
-            @Override public void onDestroy() { stop(); super.onDestroy(); }
+            @Override public void onDestroy() { stop(); release(); super.onDestroy(); }
         };
     }
 }

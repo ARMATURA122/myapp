@@ -157,6 +157,7 @@ class Draw {
     static synchronized void refresh(Context context) {
         Context c = context.getApplicationContext();
         thumbs.clear();
+        if (Layers.live != null) Layers.live.reload();
         if (prefs(c).getBoolean("fpen", false)) Anim.start(c); else c.stopService(new Intent(c, Anim.class));
         if (Island.live != null) Island.live.update();
         if (pending != null) pending.cancel(false);

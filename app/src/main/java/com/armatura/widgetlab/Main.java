@@ -45,9 +45,9 @@ public class Main extends Activity {
         ScrollView sv = new ScrollView(this); sv.addView(box); root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
         HorizontalScrollView hs = new HorizontalScrollView(this); hs.setHorizontalScrollBarEnabled(false); root.addView(hs, -1, -2);
         LinearLayout nav = new LinearLayout(this); nav.setPadding(dp(8), dp(4), dp(8), dp(6)); hs.addView(nav);
-        String[] tn = {"Виджеты", "Часы", "Отпечаток", "Островок", "Обои", "Экран блок.", "Телефон", "Настройки"};
-        int[] tp = {0, 4, 3, 5, 6, 8, 7, 2};
-        Runnable[] ta = {this::home, this::clock, this::finger, this::island, this::wallpapers, this::lock, this::phone, this::settings};
+        String[] tn = {"Виджеты", "Часы", "Отпечаток", "Островок", "Обои", "Слои", "Экран блок.", "Телефон", "Настройки"};
+        int[] tp = {0, 4, 3, 5, 6, 9, 8, 7, 2};
+        Runnable[] ta = {this::home, this::clock, this::finger, this::island, this::wallpapers, this::layers, this::lock, this::phone, this::settings};
         for (int i = 0; i < tn.length; i++) {
             TextView t = button(nav, tn[i], p == tp[i] || p == 1 && i == 0, ta[i]);
             t.setTextSize(13); t.setLayoutParams(new LinearLayout.LayoutParams(dp(104), dp(48)));
@@ -143,12 +143,37 @@ public class Main extends Activity {
                 .putExtra(android.app.WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, new ComponentName(this, Wall.class))); }
             catch (Exception e) { startActivity(new Intent(android.app.WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER)); }
         });
+        box = main; box = card("Видео-обои (mp4)");
+        label(box, "Видео из папки Wallpaper Engine на ПК: steamapps/workshop/content/431960/ID/", 14);
+        button(box, "Выбрать видео mp4", false, () -> pick(5));
+        Switch vs = new Switch(this); vs.setText("Играть видео вместо анимации"); vs.setTextColor(Color.WHITE);
+        vs.setChecked(Draw.prefs(this).getBoolean("wpv", false)); box.addView(vs, -1, dp(52));
+        vs.setOnCheckedChangeListener((v, on) -> Draw.prefs(this).edit().putBoolean("wpv", on).apply());
         box = main; box = card("Из Steam Workshop");
-        label(box, "Вставь ссылку: приложение возьмёт картинку-превью обоев.", 14);
+        label(box, "Вставь ID обоев (число после id= в ссылке).", 14);
         EditText e = field("");
-        e.setHint("https://steamcommunity.com/sharedfiles/filedetails/?id=...");
+        e.setHint("1403625644"); e.setInputType(InputType.TYPE_CLASS_NUMBER);
         button(box, "Найти и добавить", true, () -> steam(e.getText().toString()));
         button(box, "Импорт GIF или .py", false, () -> pick(1));
+        box = main;
+    }
+    void layers() {
+        screen(9, "Слои экрана");
+        LinearLayout main = box; box = card("Как это работает");
+        label(box, "Служба специальных возможностей рисует выбранное поверх экрана блокировки и главного экрана. Значки и сетку лаунчера она менять не может.", 14);
+        button(box, "1. Включить службу", true, () -> startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+        button(box, "Показать на 5 секунд", false, () -> { if (Layers.live != null) Layers.live.demo(); else toast("Сначала включи службу"); });
+        for (int i = 0; i < 3; i++) {
+            String q = "ly" + i;
+            box = main; box = card("Слой " + (i + 1));
+            options(q + "t", "Выкл", "Часы", "Телефон", "Анимация");
+            label(box, "Где показывать", 14); options(q + "w", "Блокировка", "Главный", "Оба");
+            slider(box, "Позиция по горизонтали, %", q + "x", 0, 100, 50);
+            slider(box, "Позиция по вертикали, %", q + "y", 0, 100, 20);
+            slider(box, "Размер, % ширины", q + "s", 10, 100, 60);
+            label(box, "Анимация для типа «Анимация»", 14);
+            pickGrid(q + "n", "ring.py", this::layers);
+        }
         box = main;
     }
     void lock() {
@@ -393,7 +418,7 @@ public class Main extends Activity {
             StringBuilder log = new StringBuilder();
             try {
                 java.util.regex.Matcher m = java.util.regex.Pattern.compile("id=(\\d+)").matcher(link);
-                if (!m.find()) m = java.util.regex.Pattern.compile("(\\d{6,})").matcher(link);
+                if (!m.find()) m = java.util.regex.Pattern.compile("(\\d{4,})").matcher(link);
                 if (!m.find()) throw new Exception("в ссылке нет номера обоев");
                 String id = m.group(m.groupCount());
                 String url = null;
@@ -448,6 +473,22 @@ public class Main extends Activity {
             return out.toByteArray();
         }
     }
+    void chooseApps() {
+        android.content.pm.PackageManager pm = getPackageManager();
+        java.util.List<android.content.pm.ResolveInfo> l = pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0);
+        l.sort((x, y) -> x.loadLabel(pm).toString().compareToIgnoreCase(y.loadLabel(pm).toString()));
+        String[] names = new String[l.size()], pk = new String[l.size()]; boolean[] on = new boolean[l.size()];
+        String cur = "," + Draw.prefs(this).getString("isapps", "") + ",";
+        for (int i = 0; i < l.size(); i++) {
+            names[i] = l.get(i).loadLabel(pm).toString(); pk[i] = l.get(i).activityInfo.packageName; on[i] = cur.contains("," + pk[i] + ",");
+        }
+        new AlertDialog.Builder(this).setTitle("Приложения островка").setMultiChoiceItems(names, on, (d, i, c) -> on[i] = c)
+            .setPositiveButton("Готово", (d, w) -> {
+                StringBuilder sb = new StringBuilder(); int n = 0;
+                for (int i = 0; i < on.length && n < 5; i++) if (on[i]) { sb.append(pk[i]).append(','); n++; }
+                Draw.prefs(this).edit().putString("isapps", sb.toString()).apply(); Draw.refresh(this);
+            }).show();
+    }
     void island() {
         screen(5, "Островок");
         SharedPreferences p = Draw.prefs(this);
@@ -473,6 +514,9 @@ public class Main extends Activity {
         choices("isbd", new String[] {"Тонкая", "Нет", "Белая", "Красная", "Свой"}, new String[] {"#55ffffff", "#00000000", "#ffffff", "#ff2030", null});
         label(box, "Положение", 14); options("ispos", "Сверху", "Снизу");
         label(box, "Обложка", 14); options("isart", "Показать", "Скрыть");
+        label(box, "Что показывать", 14); options("ismode", "Музыка", "Приложения", "Оба");
+        button(box, "Выбрать приложения (до 5)", false, this::chooseApps);
+        slider(box, "Размер, %", "isscale", 70, 150, 100);
         slider(box, "Ширина", "isw", 100, 260, 180);
         slider(box, "Скругление", "isr", 6, 30, 26);
         slider(box, "Прозрачность, %", "isa", 20, 100, 100);
@@ -490,7 +534,7 @@ public class Main extends Activity {
         });
         box = main;
     }
-    void pick(int code) { startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType(code == 2 || code == 4 ? "image/*" : "*/*"), code); }
+    void pick(int code) { startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType(code == 5 ? "video/*" : code == 2 || code == 4 ? "image/*" : "*/*"), code); }
     @Override protected void onActivityResult(int code, int res, Intent d) {
         if (res != RESULT_OK || d == null) return;
         Uri u = d.getData();
@@ -498,11 +542,11 @@ public class Main extends Activity {
             in.mark(4);
             boolean gif = in.read() == 'G' && in.read() == 'I' && in.read() == 'F';
             in.reset();
-            File f = code > 1 ? new File(getFilesDir(), code == 2 ? "photo" : code == 3 ? "font.ttf" : "clockphoto")
+            File f = code > 1 ? new File(getFilesDir(), code == 2 ? "photo" : code == 3 ? "font.ttf" : code == 5 ? "wallpaper.mp4" : "clockphoto")
                 : new File(Draw.dir(this), "import" + System.currentTimeMillis() + (gif ? ".gif" : ".py"));
             Files.copy(in, f.toPath(), StandardCopyOption.REPLACE_EXISTING); toast("Добавлено");
         } catch (Exception e) { toast(e.toString()); }
-        Draw.refresh(this); if (code > 2) clock(); else home();
+        Draw.refresh(this); if (code == 5) wallpapers(); else if (code > 2) clock(); else home();
     }
     @Override public void onBackPressed() { if (page != 0) home(); else super.onBackPressed(); }
     @Override protected void onDestroy() { h.removeCallbacksAndMessages(null); work.shutdownNow(); super.onDestroy(); }
