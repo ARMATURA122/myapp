@@ -115,9 +115,14 @@ public class Main extends Activity {
         });
         button(a, "Импорт .py / GIF", false, () -> pick(1));
         button(b, "Моё фото", false, () -> pick(2));
+        button(box, "Обои по ссылке Steam", false, () -> {
+            EditText e = new EditText(this); e.setHint("https://steamcommunity.com/sharedfiles/filedetails/?id=...");
+            new AlertDialog.Builder(this).setTitle("Ссылка на обои").setView(e)
+                .setPositiveButton("Найти", (dd, ww) -> steam(e.getText().toString())).show();
+        });
     }
     String[] names() {
-        String[] n = Draw.dir(this).list((d, s) -> s.endsWith(".py") || s.endsWith(".gif"));
+        String[] n = Draw.dir(this).list((d, s) -> s.endsWith(".py") || s.endsWith(".gif") || s.endsWith(".png"));
         Arrays.sort(n); return n;
     }
     void finger() {
@@ -198,6 +203,13 @@ public class Main extends Activity {
             });
         }
         box = main;
+        button(box, "Поставить как живые обои", false, () -> {
+            Draw.prefs(this).edit().putString("wp", n).apply();
+            ComponentName wc = new ComponentName(this, Wall.class);
+            try { startActivity(new Intent(android.app.WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
+                .putExtra(android.app.WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, wc)); }
+            catch (Exception e) { startActivity(new Intent(android.app.WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER)); }
+        });
         button(box, id != 0 ? "Поставить этот виджет" : "Добавить на главный экран", true, () -> {
             if (id != 0) {
                 Draw.prefs(this).edit().putString("w" + id, n).apply();
@@ -214,7 +226,7 @@ public class Main extends Activity {
         LinearLayout code = new LinearLayout(this); code.setOrientation(LinearLayout.VERTICAL); code.setVisibility(View.GONE);
         TextView codeBtn = button(box, "Код", false, () -> code.setVisibility(code.getVisibility() == View.GONE ? View.VISIBLE : View.GONE));
         box.addView(code, -1, -2);
-        if (n.endsWith(".gif")) codeBtn.setVisibility(View.GONE);
+        if (Draw.media(n)) codeBtn.setVisibility(View.GONE);
         String text = "";
         try { text = new String(Files.readAllBytes(f.toPath()), "UTF-8"); } catch (Exception e) { toast(e.toString()); }
         EditText[] ed = new EditText[1];
@@ -236,7 +248,7 @@ public class Main extends Activity {
     }
     // подсвечивает выбранный вариант; незнакомое значение означает «Свой»
     void marks(TextView[] b, String key, String[] values) {
-        String def = key.equals("ckc1") ? "#ffffff" : key.equals("ckc2") ? "#ff2030" : key.equals("ckbg") ? "#00000000" : !key.startsWith("bk") ? "" : key.endsWith(".gif") ? "#00000000" : "#05070b";
+        String def = key.equals("isbg") ? "#000000" : key.equals("istx") ? "#ffffff" : key.equals("isbd") ? "#55ffffff" : key.equals("ckc1") ? "#ffffff" : key.equals("ckc2") ? "#ff2030" : key.equals("ckbg") ? "#00000000" : !key.startsWith("bk") ? "" : key.endsWith(".gif") ? "#00000000" : "#05070b";
         String cur = Draw.prefs(this).getString(key, def);
         int sel = values.length - 1;
         for (int i = 0; i < values.length; i++) if (cur.equalsIgnoreCase(values[i])) sel = i;
@@ -303,6 +315,38 @@ public class Main extends Activity {
         });
         h.post(tick);
     }
+    // берёт из публичной страницы мастерской только картинку-превью (сами файлы Wallpaper Engine качает Steam)
+    void steam(String link) {
+        toast("Ищу...");
+        work.execute(() -> {
+            try {
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("id=(\\d+)").matcher(link);
+                if (!m.find()) throw new Exception("В ссылке нет id=...");
+                String html = new String(get("https://steamcommunity.com/sharedfiles/filedetails/?id=" + m.group(1)), "UTF-8");
+                java.util.regex.Matcher o = java.util.regex.Pattern.compile("property=\"og:image\"\\s+content=\"([^\"]+)\"").matcher(html);
+                if (!o.find()) throw new Exception("Превью не найдено");
+                byte[] data = get(o.group(1).replace("&amp;", "&"));
+                File f;
+                if (data.length > 3 && data[0] == 'G' && data[1] == 'I' && data[2] == 'F') {
+                    f = new File(Draw.dir(this), "steam" + m.group(1) + ".gif"); Files.write(f.toPath(), data);
+                } else {
+                    Bitmap bm = BitmapFactory.decodeByteArray(data, 0, data.length);
+                    f = new File(Draw.dir(this), "steam" + m.group(1) + ".png");
+                    try (OutputStream out = new FileOutputStream(f)) { bm.compress(Bitmap.CompressFormat.PNG, 100, out); }
+                }
+                h.post(() -> { toast("Добавлено"); home(); });
+            } catch (Exception e) { h.post(() -> toast("Не вышло: " + e.getMessage())); }
+        });
+    }
+    static byte[] get(String u) throws Exception {
+        java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(u).openConnection();
+        c.setRequestProperty("User-Agent", "Mozilla/5.0"); c.setConnectTimeout(10000); c.setReadTimeout(15000);
+        try (InputStream in = c.getInputStream(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            byte[] b = new byte[8192]; int n;
+            while ((n = in.read(b)) > 0) out.write(b, 0, n);
+            return out.toByteArray();
+        }
+    }
     void settings() {
         screen(2, "Настройки");
         SharedPreferences p = Draw.prefs(this);
@@ -314,7 +358,24 @@ public class Main extends Activity {
             android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))));
         button(box, "2. Доступ к уведомлениям (для музыки)", false, () -> startActivity(new Intent(
             android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
+        Switch ls = new Switch(this); ls.setText("Прятать в горизонтальном режиме (игры)"); ls.setTextColor(Color.WHITE);
+        ls.setChecked(p.getBoolean("ishide", true)); box.addView(ls, -1, dp(52));
+        ls.setOnCheckedChangeListener((v, on) -> { p.edit().putBoolean("ishide", on).apply(); Draw.refresh(this); });
         slider(box, "Отступ сверху", "isy", 0, 80, 4);
+        button(box, "Показать пример", true, () -> { if (Island.live != null) Island.live.demo(); else toast("Сначала дай доступ к уведомлениям"); });
+        box = main; box = card("Вид островка");
+        label(box, "Цвет фона", 14);
+        choices("isbg", new String[] {"Чёрный", "Белый", "Красный", "Синий", "Свой"}, new String[] {"#000000", "#ffffff", "#8b0000", "#1f3fff", null});
+        label(box, "Цвет текста", 14);
+        choices("istx", new String[] {"Белый", "Чёрный", "Красный", "Зелёный", "Свой"}, new String[] {"#ffffff", "#000000", "#ff2030", "#33ff88", null});
+        label(box, "Рамка", 14);
+        choices("isbd", new String[] {"Тонкая", "Нет", "Белая", "Красная", "Свой"}, new String[] {"#55ffffff", "#00000000", "#ffffff", "#ff2030", null});
+        label(box, "Положение", 14); options("ispos", "Сверху", "Снизу");
+        label(box, "Обложка", 14); options("isart", "Показать", "Скрыть");
+        slider(box, "Ширина", "isw", 100, 260, 180);
+        slider(box, "Скругление", "isr", 6, 30, 26);
+        slider(box, "Прозрачность, %", "isa", 20, 100, 100);
+        slider(box, "Сдвиг влево / вправо", "isx", -150, 150, 0);
         box = main; box = card("Текст и цвет анимаций");
         EditText a = field(p.getString("text", "balance")), b = field(p.getString("color", "#2f7bff"));
         button(box, "Сохранить", true, () -> {

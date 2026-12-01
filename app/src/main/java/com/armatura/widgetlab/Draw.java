@@ -30,7 +30,10 @@ class Draw {
         if (!gifs.containsKey(path)) gifs.put(path, Movie.decodeFile(path));
         return gifs.get(path);
     }
+    static final java.util.concurrent.ConcurrentHashMap<String, Bitmap> stills = new java.util.concurrent.ConcurrentHashMap<>();
+    static boolean media(String n) { return n.endsWith(".gif") || n.endsWith(".png"); }
     static double[] loop(Context c, String n) {
+        if (n.endsWith(".png")) return new double[] { 0, 1 };
         if (n.endsWith(".gif")) {
             Movie m = gif(c, n);
             return new double[] { 0, m == null || m.duration() == 0 ? 1 : m.duration() / 1000.0 };
@@ -43,7 +46,7 @@ class Draw {
         Bitmap b = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
         Canvas cv = new Canvas(b);
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setColor(Color.parseColor(clear || name.endsWith(".gif") && !prefs(c).contains("bk" + name) ? "#00000000" : prefs(c).getString("bk" + name, "#05070b")));
+        p.setColor(Color.parseColor(clear || media(name) && !prefs(c).contains("bk" + name) ? "#00000000" : prefs(c).getString("bk" + name, "#05070b")));
         float round = Math.min(W, H) * .09f;
         cv.drawRoundRect(0, 0, W, H, round, round, p);
         String tn = prefs(c).getString("tint" + name, "");
@@ -58,6 +61,14 @@ class Draw {
         cv.scale(sx * z, sy * z);
         cv.translate(prefs(c).getInt("ox" + name, 0) - 200, prefs(c).getInt("oy" + name, 0) - 200);
         try {
+            if (name.endsWith(".png")) {
+                Bitmap st = stills.computeIfAbsent(name, k -> load(new File(dir(c), k), 1200));
+                float k = 400f / Math.max(st.getWidth(), st.getHeight());
+                cv.translate(200, 200); cv.scale(k, k);
+                cv.drawBitmap(st, -st.getWidth() / 2f, -st.getHeight() / 2f, p);
+                cv.restore(); border(c, cv, name, W, H);
+                return b;
+            }
             if (name.endsWith(".gif")) {
                 Movie m = gif(c, name);
                 m.setTime((int) ((long) (t * 1000) % Math.max(1, m.duration())));

@@ -54,42 +54,52 @@ public class Island extends NotificationListenerService {
         if (view != null) { getSystemService(WindowManager.class).removeView(view); view = null; }
     }
     TextView text(String s, int size, Runnable r) {
-        TextView t = new TextView(this); t.setText(s); t.setTextSize(size); t.setTextColor(Color.WHITE);
+        TextView t = new TextView(this); t.setText(s); t.setTextSize(size); t.setTextColor(Color.parseColor(Draw.prefs(this).getString("istx", "#ffffff")));
         t.setGravity(Gravity.CENTER); t.setSingleLine(); t.setEllipsize(TextUtils.TruncateAt.END);
         t.setOnClickListener(v -> r.run()); return t;
     }
+    @Override public void onConfigurationChanged(android.content.res.Configuration c) { super.onConfigurationChanged(c); update(); }
+    long demoUntil;
+    void demo() { demoUntil = System.currentTimeMillis() + 4000; update(); h.postDelayed(this::update, 4100); }
     void toggle() { open = !open; update(); }
     void update() {
         h.post(() -> {
             remove();
-            if (live == null || player == null || !Draw.prefs(this).getBoolean("isl", false)
-                    || !android.provider.Settings.canDrawOverlays(this) || !open && !playing(player)) return;
-            MediaMetadata m = player.getMetadata();
-            String title = m == null ? null : m.getString(MediaMetadata.METADATA_KEY_TITLE);
+            boolean fake = System.currentTimeMillis() < demoUntil, on = player != null && playing(player);
+            if (live == null || player == null && !fake || !fake && !Draw.prefs(this).getBoolean("isl", false)
+                    || !android.provider.Settings.canDrawOverlays(this) || !open && !on && !fake) return;
+            android.content.SharedPreferences s = Draw.prefs(this);
+            if (s.getBoolean("ishide", true) && getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) return;
+            MediaMetadata m = player == null ? null : player.getMetadata();
+            String title = m == null ? (fake ? "Название трека" : null) : m.getString(MediaMetadata.METADATA_KEY_TITLE);
             String artist = m == null ? null : m.getString(MediaMetadata.METADATA_KEY_ARTIST);
             Bitmap art = m == null ? null : m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
             view = new LinearLayout(this); view.setOrientation(LinearLayout.VERTICAL); view.setPadding(dp(10), dp(5), dp(10), dp(5));
-            GradientDrawable bg = new GradientDrawable(); bg.setColor(Color.BLACK); bg.setCornerRadius(dp(26));
-            bg.setStroke(1, 0x55FFFFFF); view.setBackground(bg);
+            GradientDrawable bg = new GradientDrawable();
+            int fill = Color.parseColor(s.getString("isbg", "#000000"));
+            bg.setColor(Color.argb(s.getInt("isa", 100) * 255 / 100, Color.red(fill), Color.green(fill), Color.blue(fill)));
+            bg.setCornerRadius(dp(s.getInt("isr", 26))); bg.setStroke(dp(1), Color.parseColor(s.getString("isbd", "#55ffffff"))); view.setBackground(bg);
             LinearLayout top = new LinearLayout(this); top.setGravity(Gravity.CENTER_VERTICAL); view.addView(top, -1, dp(open ? 48 : 24));
-            ImageView img = new ImageView(this); img.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            if (art != null) img.setImageBitmap(art); else img.setImageResource(R.drawable.icon);
-            top.addView(img, dp(open ? 44 : 22), dp(open ? 44 : 22));
+            if (s.getInt("isart", 0) == 0) {
+                ImageView img = new ImageView(this); img.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                if (art != null) img.setImageBitmap(art); else img.setImageResource(R.drawable.icon);
+                top.addView(img, dp(open ? 44 : 22), dp(open ? 44 : 22));
+            }
             top.addView(text(title == null ? "Музыка" : open && artist != null ? title + " · " + artist : title, open ? 15 : 12, this::toggle),
                 new LinearLayout.LayoutParams(0, -1, 1));
             top.addView(text("♫", 16, this::toggle), dp(24), -1);
             if (open) {
                 LinearLayout row = new LinearLayout(this); view.addView(row, -1, dp(46));
-                MediaController.TransportControls t = player.getTransportControls();
-                boolean on = playing(player);
-                row.addView(text("⏮", 22, t::skipToPrevious), new LinearLayout.LayoutParams(0, -1, 1));
-                row.addView(text(on ? "⏸" : "▶", 22, () -> { if (on) t.pause(); else t.play(); }), new LinearLayout.LayoutParams(0, -1, 1));
-                row.addView(text("⏭", 22, t::skipToNext), new LinearLayout.LayoutParams(0, -1, 1));
+                MediaController.TransportControls t = player == null ? null : player.getTransportControls();
+                row.addView(text("⏮", 22, () -> { if (t != null) t.skipToPrevious(); }), new LinearLayout.LayoutParams(0, -1, 1));
+                row.addView(text(on ? "⏸" : "▶", 22, () -> { if (t != null) { if (on) t.pause(); else t.play(); } }), new LinearLayout.LayoutParams(0, -1, 1));
+                row.addView(text("⏭", 22, () -> { if (t != null) t.skipToNext(); }), new LinearLayout.LayoutParams(0, -1, 1));
             }
-            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(dp(open ? 320 : 180), -2,
+            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(dp(s.getInt("isw", 180) + (open ? 140 : 0)), -2,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT);
-            lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL; lp.y = dp(Draw.prefs(this).getInt("isy", 4));
+            lp.gravity = (s.getInt("ispos", 0) == 0 ? Gravity.TOP : Gravity.BOTTOM) | Gravity.CENTER_HORIZONTAL;
+            lp.y = dp(s.getInt("isy", 4)); lp.x = dp(s.getInt("isx", 0));
             getSystemService(WindowManager.class).addView(view, lp);
         });
     }
