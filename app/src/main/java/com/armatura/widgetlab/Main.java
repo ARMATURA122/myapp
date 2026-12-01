@@ -17,6 +17,16 @@ public class Main extends Activity {
     int id, page; LinearLayout box; Handler h = new Handler(Looper.getMainLooper()); Runnable tick;
     @Override public void onCreate(Bundle s) {
         super.onCreate(s);
+        File crash = new File(getFilesDir(), "crash.txt");
+        if (crash.exists()) {
+            try { new AlertDialog.Builder(this).setTitle("Прошлый сбой").setMessage(new String(Files.readAllBytes(crash.toPath()), "UTF-8")).show(); } catch (Exception ignored) { }
+            crash.delete();
+        }
+        Thread.UncaughtExceptionHandler prev = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
+            try (PrintWriter pw = new PrintWriter(crash)) { e.printStackTrace(pw); } catch (Exception ignored) { }
+            if (prev != null) prev.uncaughtException(t, e);
+        });
         id = getIntent().getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0);
         getWindow().setStatusBarColor(Color.BLACK); getWindow().setNavigationBarColor(Color.BLACK);
         try {
@@ -45,9 +55,9 @@ public class Main extends Activity {
         ScrollView sv = new ScrollView(this); sv.addView(box); root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
         HorizontalScrollView hs = new HorizontalScrollView(this); hs.setHorizontalScrollBarEnabled(false); root.addView(hs, -1, -2);
         LinearLayout nav = new LinearLayout(this); nav.setPadding(dp(8), dp(4), dp(8), dp(6)); hs.addView(nav);
-        String[] tn = {"Виджеты", "Часы", "Отпечаток", "Островок", "Обои", "Слои", "Экран блок.", "Телефон", "Настройки"};
-        int[] tp = {0, 4, 3, 5, 6, 9, 8, 7, 2};
-        Runnable[] ta = {this::home, this::clock, this::finger, this::island, this::wallpapers, this::layers, this::lock, this::phone, this::settings};
+        String[] tn = {"Виджеты", "Символы", "Часы", "Отпечаток", "Островок", "Обои", "Слои", "Экран блок.", "Телефон", "Настройки"};
+        int[] tp = {0, 10, 4, 3, 5, 6, 9, 8, 7, 2};
+        Runnable[] ta = {this::home, this::symbols, this::clock, this::finger, this::island, this::wallpapers, this::layers, this::lock, this::phone, this::settings};
         for (int i = 0; i < tn.length; i++) {
             TextView t = button(nav, tn[i], p == tp[i] || p == 1 && i == 0, ta[i]);
             t.setTextSize(13); t.setLayoutParams(new LinearLayout.LayoutParams(dp(104), dp(48)));
@@ -157,11 +167,62 @@ public class Main extends Activity {
         button(box, "Импорт GIF или .py", false, () -> pick(1));
         box = main;
     }
+    void symbols() {
+        screen(10, "Фото в символы");
+        LinearLayout main = box; box = card("Фото");
+        label(box, "Фото превращается в анимированный код из символов, как в примере с инь-янем. Лучше всего подходят фото на тёмном фоне.", 14);
+        ImageView img = new ImageView(this); box.addView(img, -1, dp(180));
+        Bitmap b = Draw.load(new File(getFilesDir(), "symphoto"), 400);
+        if (b != null) img.setImageBitmap(b);
+        button(box, "Выбрать фото", true, () -> pick(6));
+        box = main; box = card("Вид");
+        slider(box, "Плотность символов", "sycols", 20, 60, 36);
+        label(box, "Цвета", 14); options("sycol", "Цвета фото", "Один цвет (во вкладке виджета)");
+        label(box, "Символы", 14); options("sychars", "Буквы из «Настроек»", "Знаки . : # @");
+        label(box, "Анимация", 14); options("syanim", "Сборка из частиц", "Статично");
+        button(box, "Создать виджет", true, this::makeSymbols);
+        box = main;
+    }
+    void makeSymbols() {
+        try {
+            SharedPreferences p = Draw.prefs(this);
+            Bitmap b = Draw.load(new File(getFilesDir(), "symphoto"), 600);
+            if (b == null) { toast("Сначала выбери фото"); return; }
+            int cols = p.getInt("sycols", 36), rows = Math.max(1, (int) (cols * b.getHeight() / (float) b.getWidth() * 0.55f));
+            Bitmap s = Bitmap.createScaledBitmap(b, cols, rows, true);
+            boolean color = p.getInt("sycol", 0) == 0, word = p.getInt("sychars", 0) == 0, still = p.getInt("syanim", 0) == 1;
+            StringBuilder sb = new StringBuilder("import random\n\nLOOP = (0, 6)\nCOLS, ROWS = " + cols + ", " + rows + "\nS = 340 / max(COLS, ROWS * 1.8)\nCELLS = [\n");
+            int n = 0;
+            for (int y = 0; y < rows; y++) for (int x = 0; x < cols; x++) {
+                int px = s.getPixel(x, y);
+                float lum = (.3f * Color.red(px) + .59f * Color.green(px) + .11f * Color.blue(px)) / 255f;
+                if (Color.alpha(px) < 40 || lum < .12f) continue;
+                int v = Math.min(9, (int) (lum * 10));
+                String col = color ? String.format("%02x%02x%02x", Math.min(255, Color.red(px) * 5 / 4), Math.min(255, Color.green(px) * 5 / 4), Math.min(255, Color.blue(px) * 5 / 4))
+                    : String.format("%02x%02x%02x", v * 28, v * 28, v * 28);
+                sb.append("(").append(x).append(",").append(y).append(",'").append(col).append("',").append(v).append("),");
+                if (++n % 8 == 0) sb.append("\n");
+            }
+            sb.append("]\nR = random.Random(3)\nSC = [(R.uniform(-1, 1), R.uniform(-1, 1)) for _ in CELLS]\nRAMP = ' .:-=+*#%@'\n\n");
+            sb.append("def draw(c, t, o):\n    p = t % 6\n    k = ").append(still ? "1" : "min(1, p / 1.8, (6 - p) / 1.2)").append("\n    word = o['text'] + ' '\n");
+            sb.append("    e = k * k * (3 - 2 * k)\n    for i, (x, y, col, v) in enumerate(CELLS):\n");
+            sb.append("        px = 200 + (x - COLS / 2) * S + SC[i][0] * 200 * (1 - e)\n        py = 200 + (y - ROWS / 2) * S * 1.8 + SC[i][1] * 200 * (1 - e)\n");
+            sb.append("        ch = ").append(word ? "word[i % len(word)]" : "RAMP[v]").append("\n        c.text(px, py, ch, '#' + col, S * 1.7)\n");
+            File f = new File(Draw.dir(this), "photo" + System.currentTimeMillis() + ".py");
+            write(f, sb.toString());
+            Draw.refresh(this); open(f.getName());
+        } catch (Exception e) { toast("Не вышло: " + e); }
+    }
     void layers() {
         screen(9, "Слои экрана");
         LinearLayout main = box; box = card("Как это работает");
         label(box, "Служба специальных возможностей рисует выбранное поверх экрана блокировки и главного экрана. Значки и сетку лаунчера она менять не может.", 14);
         button(box, "1. Включить службу", true, () -> startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+        button(box, "Режим макета: двигать слои пальцем", true, () -> {
+            if (Layers.live == null) { toast("Сначала включи службу"); return; }
+            Layers.live.startEdit();
+            startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        });
         button(box, "Показать на 5 секунд", false, () -> { if (Layers.live != null) Layers.live.demo(); else toast("Сначала включи службу"); });
         for (int i = 0; i < 3; i++) {
             String q = "ly" + i;
@@ -324,7 +385,7 @@ public class Main extends Activity {
         box.addView(code, -1, -2);
         if (Draw.media(n)) codeBtn.setVisibility(View.GONE);
         String text = "";
-        try { text = new String(Files.readAllBytes(f.toPath()), "UTF-8"); } catch (Exception e) { toast(e.toString()); }
+        try { if (!Draw.media(n) && f.length() < 300000) text = new String(Files.readAllBytes(f.toPath()), "UTF-8"); } catch (Exception e) { toast(e.toString()); }
         EditText[] ed = new EditText[1];
         button(code, "Сохранить код", true, () -> { write(f, ed[0].getText().toString()); Draw.refresh(this); });
         LinearLayout outer = box; box = code; ed[0] = field(text); box = outer;
@@ -534,7 +595,7 @@ public class Main extends Activity {
         });
         box = main;
     }
-    void pick(int code) { startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType(code == 5 ? "video/*" : code == 2 || code == 4 ? "image/*" : "*/*"), code); }
+    void pick(int code) { startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType(code == 5 ? "video/*" : code == 2 || code == 4 || code == 6 ? "image/*" : "*/*"), code); }
     @Override protected void onActivityResult(int code, int res, Intent d) {
         if (res != RESULT_OK || d == null) return;
         Uri u = d.getData();
@@ -542,11 +603,11 @@ public class Main extends Activity {
             in.mark(4);
             boolean gif = in.read() == 'G' && in.read() == 'I' && in.read() == 'F';
             in.reset();
-            File f = code > 1 ? new File(getFilesDir(), code == 2 ? "photo" : code == 3 ? "font.ttf" : code == 5 ? "wallpaper.mp4" : "clockphoto")
+            File f = code > 1 ? new File(getFilesDir(), code == 2 ? "photo" : code == 3 ? "font.ttf" : code == 5 ? "wallpaper.mp4" : code == 6 ? "symphoto" : "clockphoto")
                 : new File(Draw.dir(this), "import" + System.currentTimeMillis() + (gif ? ".gif" : ".py"));
             Files.copy(in, f.toPath(), StandardCopyOption.REPLACE_EXISTING); toast("Добавлено");
         } catch (Exception e) { toast(e.toString()); }
-        Draw.refresh(this); if (code == 5) wallpapers(); else if (code > 2) clock(); else home();
+        Draw.refresh(this); if (code == 5) wallpapers(); else if (code == 6) symbols(); else if (code > 2) clock(); else home();
     }
     @Override public void onBackPressed() { if (page != 0) home(); else super.onBackPressed(); }
     @Override protected void onDestroy() { h.removeCallbacksAndMessages(null); work.shutdownNow(); super.onDestroy(); }

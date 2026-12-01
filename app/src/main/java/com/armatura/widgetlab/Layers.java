@@ -2,38 +2,67 @@ package com.armatura.widgetlab;
 import android.accessibilityservice.AccessibilityService;
 import android.app.KeyguardManager;
 import android.content.*;
+import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.*;
 import android.os.*;
+import android.util.DisplayMetrics;
 import android.view.*;
 import android.view.accessibility.AccessibilityEvent;
-import android.util.DisplayMetrics;
 import android.widget.ImageView;
-
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import java.util.HashMap;
 // слои поверх экрана блокировки и главного экрана: часы, инфо о телефоне, анимации
 public class Layers extends AccessibilityService {
     static Layers live;
+    static final HashMap<String, Bitmap[]> cache = new HashMap<>();
+    static final HashMap<String, int[]> ready = new HashMap<>();
     final Handler h = new Handler(Looper.getMainLooper());
     final ImageView[] views = new ImageView[3]; final String[] keys = new String[3]; final Runnable[] loops = new Runnable[3];
-    boolean home; long demo;
-    final BroadcastReceiver rx = new BroadcastReceiver() { @Override public void onReceive(Context c, Intent i) { eval(); } };
+    boolean home, bouncer, edit; int sel = -1; long demo; View pill;
+    final BroadcastReceiver rx = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) { bouncer = false; eval(); }
+    };
+    // кадры анимации готовятся заранее и по одному, поэтому слой появляется сразу
+    static synchronized Bitmap[] frames(Context c, String name) {
+        if (cache.containsKey(name)) return cache.get(name);
+        Bitmap[] f = new Bitmap[30]; int[] r = {0};
+        cache.put(name, f); ready.put(name, r);
+        Context app = c.getApplicationContext();
+        new Thread(() -> {
+            try {
+                double[] l = Draw.loop(app, name);
+                for (int j = 0; j < 30; j++) { f[j] = Draw.frame(app, name, l[0] + l[1] * j / 30, 256, 256, true); r[0] = j + 1; }
+            } catch (Exception ignored) { }
+        }).start();
+        return f;
+    }
     @Override protected void onServiceConnected() {
         live = this;
         IntentFilter f = new IntentFilter(Intent.ACTION_SCREEN_ON);
         f.addAction(Intent.ACTION_SCREEN_OFF); f.addAction(Intent.ACTION_USER_PRESENT);
         registerReceiver(rx, f);
         h.postDelayed(new Runnable() { public void run() { if (live == null) return; eval(); h.postDelayed(this, 30000); } }, 30000);
-        eval();
+        reload();
     }
     String launcher() {
-        ResolveInfo r = getPackageManager().resolveActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), android.content.pm.PackageManager.MATCH_DEFAULT_ONLY);
+        ResolveInfo r = getPackageManager().resolveActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY);
         return r == null ? "" : r.activityInfo.packageName;
     }
-    int PackageManagerFlag() { return android.content.pm.PackageManager.MATCH_DEFAULT_ONLY; }
     @Override public void onAccessibilityEvent(AccessibilityEvent e) {
-        if (e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || e.getPackageName() == null) return;
+        if (e.getPackageName() == null) return;
         String p = e.getPackageName().toString();
-        if (p.equals("com.android.systemui") || p.contains("inputmethod") || p.contains("keyboard")) return;
+        if (p.equals("com.android.systemui")) {
+            // на экране ввода пароля, PIN и графического ключа слои прячутся
+            String cn = String.valueOf(e.getClassName()).toLowerCase();
+            if (cn.contains("bouncer") || cn.contains("securitycontainer") || cn.contains("pinview") || cn.contains("passwordview")
+                    || cn.contains("patternview") || cn.contains("keyguardhost") || cn.contains("keypad")) {
+                if (!bouncer) { bouncer = true; eval(); }
+            }
+            return;
+        }
+        if (e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || p.contains("inputmethod") || p.contains("keyboard")) return;
         home = p.equals(launcher());
         eval();
     }
@@ -44,13 +73,44 @@ public class Layers extends AccessibilityService {
             SharedPreferences s = Draw.prefs(this);
             for (int i = 0; i < 3; i++) {
                 int type = s.getInt("ly" + i + "t", 0), where = s.getInt("ly" + i + "w", 0);
-                boolean want = type > 0 && !off && (System.currentTimeMillis() < demo || locked && where != 1 || !locked && home && where != 0);
+                boolean want = type > 0 && !off && (edit || System.currentTimeMillis() < demo
+                    || locked && !bouncer && where != 1 || !locked && home && where != 0);
                 if (want) show(i, type); else hide(i);
             }
         });
     }
-    void reload() { for (int i = 0; i < 3; i++) keys[i] = null; eval(); }
+    void reload() {
+        cache.clear(); ready.clear();
+        for (int i = 0; i < 3; i++) {
+            keys[i] = null;
+            if (Draw.prefs(this).getInt("ly" + i + "t", 0) == 3) frames(this, Draw.prefs(this).getString("ly" + i + "n", "ring.py"));
+        }
+        eval();
+    }
     void demo() { demo = System.currentTimeMillis() + 5000; reload(); h.postDelayed(this::eval, 5100); }
+    void startEdit() {
+        edit = true; sel = -1;
+        LinearLayout row = new LinearLayout(this); row.setBackgroundColor(0xEE000000); row.setPadding(24, 12, 24, 12);
+        String[] t = {"−", "+", "Готово"};
+        for (String s : t) {
+            TextView b = new TextView(this); b.setText(s); b.setTextColor(Color.WHITE); b.setTextSize(22); b.setPadding(36, 12, 36, 12);
+            b.setOnClickListener(v -> {
+                if (s.equals("Готово")) { edit = false; if (pill != null) { getSystemService(WindowManager.class).removeView(pill); pill = null; } reload(); return; }
+                if (sel >= 0) {
+                    int cur = Draw.prefs(this).getInt("ly" + sel + "s", 60);
+                    Draw.prefs(this).edit().putInt("ly" + sel + "s", Math.max(10, Math.min(100, cur + (s.equals("+") ? 5 : -5)))).apply();
+                    reload();
+                }
+            });
+            row.addView(b);
+        }
+        pill = row;
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(-2, -2, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT);
+        lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL; lp.y = 160;
+        getSystemService(WindowManager.class).addView(pill, lp);
+        reload();
+    }
     void hide(int i) {
         if (loops[i] != null) { h.removeCallbacks(loops[i]); loops[i] = null; }
         if (views[i] != null) { try { getSystemService(WindowManager.class).removeView(views[i]); } catch (Exception ignored) { } views[i] = null; }
@@ -58,33 +118,44 @@ public class Layers extends AccessibilityService {
     }
     void show(int i, int type) {
         SharedPreferences s = Draw.prefs(this);
-        String key = type + "," + s.getInt("ly" + i + "x", 50) + "," + s.getInt("ly" + i + "y", 20) + "," + s.getInt("ly" + i + "s", 60) + "," + s.getString("ly" + i + "n", "ring.py");
+        String name = s.getString("ly" + i + "n", "ring.py");
+        String key = type + "," + s.getInt("ly" + i + "x", 50) + "," + s.getInt("ly" + i + "y", 20) + "," + s.getInt("ly" + i + "s", 60) + "," + name + edit + sel;
         if (views[i] != null && key.equals(keys[i])) { if (type < 3) views[i].setImageBitmap(render(i, type)); return; }
         hide(i); keys[i] = key;
         DisplayMetrics m = getResources().getDisplayMetrics();
         int w = m.widthPixels * s.getInt("ly" + i + "s", 60) / 100, ht = type == 1 ? w / 2 : type == 2 ? w * 3 / 4 : w;
-        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(w, ht, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT);
+        int flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+            | (edit ? 0 : WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(w, ht, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, flags, PixelFormat.TRANSLUCENT);
         lp.gravity = Gravity.TOP | Gravity.START;
         lp.x = m.widthPixels * s.getInt("ly" + i + "x", 50) / 100 - w / 2; lp.y = m.heightPixels * s.getInt("ly" + i + "y", 20) / 100 - ht / 2;
         ImageView v = new ImageView(this); views[i] = v;
+        if (edit) {
+            v.setBackgroundColor(sel == i ? 0x66FF2030 : 0x33FFFFFF);
+            float[] d = new float[2];
+            v.setOnTouchListener((view, ev) -> {
+                if (ev.getAction() == MotionEvent.ACTION_DOWN) { d[0] = ev.getRawX() - lp.x; d[1] = ev.getRawY() - lp.y; if (sel != i) { sel = i; keys[i] = null; } }
+                else if (ev.getAction() == MotionEvent.ACTION_MOVE) {
+                    lp.x = (int) (ev.getRawX() - d[0]); lp.y = (int) (ev.getRawY() - d[1]);
+                    getSystemService(WindowManager.class).updateViewLayout(v, lp);
+                } else if (ev.getAction() == MotionEvent.ACTION_UP) {
+                    Draw.prefs(this).edit().putInt("ly" + i + "x", Math.max(0, Math.min(100, (lp.x + w / 2) * 100 / m.widthPixels)))
+                        .putInt("ly" + i + "y", Math.max(0, Math.min(100, (lp.y + ht / 2) * 100 / m.heightPixels))).apply();
+                    keys[i] = null; eval();
+                }
+                return true;
+            });
+        }
         try { getSystemService(WindowManager.class).addView(v, lp); } catch (Exception e) { views[i] = null; return; }
         if (type < 3) { v.setImageBitmap(render(i, type)); return; }
-        String name = s.getString("ly" + i + "n", "ring.py");
-        new Thread(() -> {
-            try {
-                double[] l = Draw.loop(this, name);
-                Bitmap[] f = new Bitmap[30];
-                for (int j = 0; j < 30; j++) f[j] = Draw.frame(this, name, l[0] + l[1] * j / 30, 256, 256, true);
-                h.post(() -> {
-                    if (views[i] != v) return;
-                    int[] at = {0};
-                    loops[i] = new Runnable() { public void run() { v.setImageBitmap(f[at[0]++ % 30]); h.postDelayed(this, (long) Math.max(33, l[1] * 1000 / 30)); } };
-                    loops[i].run();
-                });
-            } catch (Exception ignored) { }
-        }).start();
+        Bitmap[] f = frames(this, name); int[] r = ready.get(name); int[] at = {0};
+        double len = Draw.loop(this, name)[1];
+        loops[i] = new Runnable() { public void run() {
+            int n = Math.max(1, r == null ? 30 : r[0]);
+            if (f[at[0] % n] != null) v.setImageBitmap(f[at[0] % n]);
+            at[0]++; h.postDelayed(this, (long) Math.max(33, len * 1000 / 30));
+        } };
+        loops[i].run();
     }
     Bitmap render(int i, int type) {
         int w = getResources().getDisplayMetrics().widthPixels * Draw.prefs(this).getInt("ly" + i + "s", 60) / 100;
