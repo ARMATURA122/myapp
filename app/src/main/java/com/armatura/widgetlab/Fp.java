@@ -42,7 +42,7 @@ class Fp {
         lp.alpha = 0.8f;
         lp.preferredRefreshRate = 120f;
         lp.gravity = pos == 0 ? Gravity.END | Gravity.TOP : Gravity.CENTER;
-        if (pos == 0) lp.y = Math.max(0, m.heightPixels * Draw.prefs(c).getInt("fpy", 40) / 100 - size / 2);
+        if (pos == 0) lp.y = Math.max(0, m.heightPixels * Draw.prefs(c).getInt("fpy", 45) / 100 - size / 2);
         view = new ImageView(c);
         c.getSystemService(WindowManager.class).addView(view, lp);
         int mine = run; long begin = SystemClock.uptimeMillis();

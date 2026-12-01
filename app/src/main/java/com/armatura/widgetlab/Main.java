@@ -27,7 +27,7 @@ public class Main extends Activity {
         } catch (Exception e) { toast(e.toString()); }
         WindowManager.LayoutParams wl = getWindow().getAttributes(); wl.preferredRefreshRate = 120f; getWindow().setAttributes(wl);
         Draw.refresh(this);
-        if (getIntent().getBooleanExtra("clock", false)) clock(); else home();
+        if (getIntent().getBooleanExtra("clock", false)) clock(); else if (getIntent().getBooleanExtra("phone", false)) phone(); else home();
     }
     int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
     void toast(String m) { Toast.makeText(this, m, Toast.LENGTH_LONG).show(); }
@@ -35,6 +35,7 @@ public class Main extends Activity {
         GradientDrawable g = new GradientDrawable(); g.setColor(fill); g.setCornerRadius(dp(22)); g.setStroke(dp(1), stroke); return g;
     }
     void screen(int p, String title) {
+        if (p == 1 && false) return;
         page = p; h.removeCallbacksAndMessages(null);
         LinearLayout root = new LinearLayout(this); root.setOrientation(1); root.setBackgroundColor(Color.BLACK);
         LinearLayout top = row(root); top.setGravity(Gravity.CENTER_VERTICAL); top.setPadding(dp(18), dp(16), dp(18), dp(8));
@@ -42,11 +43,15 @@ public class Main extends Activity {
         label(top, title, 24).setPadding(dp(12), 0, 0, 0);
         box = new LinearLayout(this); box.setOrientation(1); box.setPadding(dp(12), 0, dp(12), dp(16));
         ScrollView sv = new ScrollView(this); sv.addView(box); root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
-        LinearLayout nav = row(root); nav.setPadding(dp(8), dp(4), dp(8), dp(6));
-        button(nav, "Виджеты", p < 2, this::home);
-        button(nav, "Часы", p == 4, this::clock).setTextSize(13);
-        button(nav, "Отпечаток", p == 3, this::finger).setTextSize(13);
-        button(nav, "Настройки", p == 2, this::settings).setTextSize(12);
+        HorizontalScrollView hs = new HorizontalScrollView(this); hs.setHorizontalScrollBarEnabled(false); root.addView(hs, -1, -2);
+        LinearLayout nav = new LinearLayout(this); nav.setPadding(dp(8), dp(4), dp(8), dp(6)); hs.addView(nav);
+        String[] tn = {"Виджеты", "Часы", "Отпечаток", "Островок", "Обои", "Экран блок.", "Телефон", "Настройки"};
+        int[] tp = {0, 4, 3, 5, 6, 8, 7, 2};
+        Runnable[] ta = {this::home, this::clock, this::finger, this::island, this::wallpapers, this::lock, this::phone, this::settings};
+        for (int i = 0; i < tn.length; i++) {
+            TextView t = button(nav, tn[i], p == tp[i] || p == 1 && i == 0, ta[i]);
+            t.setTextSize(13); t.setLayoutParams(new LinearLayout.LayoutParams(dp(104), dp(48)));
+        }
         setContentView(root);
     }
     LinearLayout card(String title) {
@@ -115,11 +120,88 @@ public class Main extends Activity {
         });
         button(a, "Импорт .py / GIF", false, () -> pick(1));
         button(b, "Моё фото", false, () -> pick(2));
-        button(box, "Обои по ссылке Steam", false, () -> {
-            EditText e = new EditText(this); e.setHint("https://steamcommunity.com/sharedfiles/filedetails/?id=...");
-            new AlertDialog.Builder(this).setTitle("Ссылка на обои").setView(e)
-                .setPositiveButton("Найти", (dd, ww) -> steam(e.getText().toString())).show();
+    }
+    void pickGrid(String key, String def, Runnable rebuild) {
+        String cur = Draw.prefs(this).getString(key, def);
+        LinearLayout r = null; String[] all = names();
+        for (int i = 0; i < all.length; i++) {
+            if (i % 3 == 0) r = row(box);
+            String n = all[i];
+            ImageView c = new ImageView(this); c.setPadding(dp(4), dp(4), dp(4), dp(4));
+            c.setBackground(shape(0xFF0C0C0E, n.equals(cur) ? 0xFFFF2030 : 0x55FFFFFF));
+            work.execute(() -> { Bitmap bm = Draw.thumbs.computeIfAbsent(n, k -> Draw.frame(this, k, 4.0)); h.post(() -> c.setImageBitmap(bm)); });
+            c.setOnClickListener(v -> { Draw.prefs(this).edit().putString(key, n).apply(); Draw.refresh(this); rebuild.run(); });
+            r.addView(c, dp(104), dp(104));
+        }
+    }
+    void wallpapers() {
+        screen(6, "Живые обои");
+        LinearLayout main = box; box = card("Выбери анимацию");
+        pickGrid("wp", "yinyang.py", this::wallpapers);
+        button(box, "Поставить как живые обои", true, () -> {
+            try { startActivity(new Intent(android.app.WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
+                .putExtra(android.app.WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, new ComponentName(this, Wall.class))); }
+            catch (Exception e) { startActivity(new Intent(android.app.WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER)); }
         });
+        box = main; box = card("Из Steam Workshop");
+        label(box, "Вставь ссылку: приложение возьмёт картинку-превью обоев.", 14);
+        EditText e = field("");
+        e.setHint("https://steamcommunity.com/sharedfiles/filedetails/?id=...");
+        button(box, "Найти и добавить", true, () -> steam(e.getText().toString()));
+        button(box, "Импорт GIF или .py", false, () -> pick(1));
+        box = main;
+    }
+    void lock() {
+        screen(8, "Экран блокировки");
+        LinearLayout main = box; box = card("Картинка");
+        label(box, "Android не даёт приложениям менять сам экран блокировки (как Good Lock на Samsung). Здесь можно поставить на него обои с часами.", 14);
+        pickGrid("lkn", "yinyang.py", this::lock);
+        box = main; box = card("Часы на экране");
+        options("lkclock", "Без часов", "Часы сверху", "Часы по центру");
+        label(box, "Стиль часов меняется во вкладке «Часы».", 14);
+        button(box, "Поставить на экран блокировки", true, () -> work.execute(() -> {
+            try {
+                android.util.DisplayMetrics m = getResources().getDisplayMetrics();
+                String n = Draw.prefs(this).getString("lkn", "yinyang.py");
+                Bitmap bm = Draw.frame(this, n, Draw.loop(this, n)[0] + 1.5, m.widthPixels / 2, m.heightPixels / 2);
+                bm = Bitmap.createScaledBitmap(bm, m.widthPixels, m.heightPixels, true);
+                int mode = Draw.prefs(this).getInt("lkclock", 1);
+                if (mode > 0) {
+                    Bitmap ck = Clock.render(this, m.widthPixels, m.widthPixels / 2);
+                    new Canvas(bm).drawBitmap(ck, 0, mode == 1 ? m.heightPixels * .1f : (m.heightPixels - ck.getHeight()) / 2f, null);
+                }
+                android.app.WallpaperManager.getInstance(this).setBitmap(bm, null, true, android.app.WallpaperManager.FLAG_LOCK);
+                h.post(() -> toast("Готово: выключи и включи экран"));
+            } catch (Exception e) { h.post(() -> toast("Не вышло: " + e)); }
+        }));
+        button(box, "Настройки обоев системы", false, () -> startActivity(new Intent(Intent.ACTION_SET_WALLPAPER)));
+        box = main;
+    }
+    void phone() {
+        screen(7, "Телефон");
+        ImageView img = new ImageView(this); img.setBackground(shape(0xFF1B1B20, 0x55FFFFFF)); box.addView(img, -1, dp(250));
+        button(box, "Добавить виджет «о телефоне»", true, () -> {
+            if (!AppWidgetManager.getInstance(this).requestPinAppWidget(new ComponentName(this, Info.class), null, null))
+                toast("Добавь «WidgetLab телефон» вручную");
+        });
+        LinearLayout main = box; box = card("Что показывать");
+        SharedPreferences p = Draw.prefs(this);
+        String[][] sw = {{"ifcpu", "Процессор"}, {"ifram", "Оперативная память"}, {"ifmem", "Хранилище"}, {"ifbat", "Батарея"}, {"ifsys", "Система"}};
+        for (String[] s : sw) {
+            Switch w = new Switch(this); w.setText(s[1]); w.setTextColor(Color.WHITE); w.setChecked(p.getBoolean(s[0], true)); box.addView(w, -1, dp(48));
+            w.setOnCheckedChangeListener((v, on) -> { p.edit().putBoolean(s[0], on).apply(); Draw.refresh(this); });
+        }
+        box = main; box = card("Вид");
+        label(box, "Цвет полос", 14); choices("ifc1", new String[] {"Синий", "Красный", "Зелёный", "Белый", "Свой"}, new String[] {"#2f7bff", "#ff2030", "#33ff88", "#ffffff", null});
+        label(box, "Цвет текста", 14); choices("iftx", new String[] {"Белый", "Чёрный", "Красный", "Зелёный", "Свой"}, new String[] {"#ffffff", "#000000", "#ff2030", "#33ff88", null});
+        label(box, "Фон", 14); choices("ifbg", new String[] {"Чёрный", "Стекло", "Прозрачный", "Белый", "Свой"}, new String[] {"#000000", "#99000000", "#00000000", "#ffffff", null});
+        options("ifbars", "Полосы вкл.", "Без полос");
+        box = main;
+        tick = () -> work.execute(() -> {
+            Bitmap bm = Info.render(this, 700, 520);
+            h.post(() -> { if (page == 7 && img.isAttachedToWindow()) { img.setImageBitmap(bm); h.postDelayed(tick, 1500); } });
+        });
+        h.post(tick);
     }
     String[] names() {
         String[] n = Draw.dir(this).list((d, s) -> s.endsWith(".py") || s.endsWith(".gif") || s.endsWith(".png"));
@@ -136,18 +218,7 @@ public class Main extends Activity {
             if (on && !android.provider.Settings.canDrawOverlays(this))
                 startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
         });
-        String cur = p.getString("fp", "ring.py");
-        LinearLayout r = null;
-        String[] all = names();
-        for (int i = 0; i < all.length; i++) {
-            if (i % 3 == 0) r = row(box);
-            String n = all[i];
-            ImageView c = new ImageView(this);
-            c.setBackground(shape(0xFF0C0C0E, n.equals(cur) ? 0xFFFF2030 : 0x55FFFFFF));
-            c.setImageBitmap(Draw.frame(this, n, 4.0, 200, 200, true));
-            c.setOnClickListener(v -> { p.edit().putString("fp", n).apply(); Draw.refresh(this); finger(); });
-            r.addView(c, dp(104), dp(104));
-        }
+        pickGrid("fp", "ring.py", this::finger);
         button(box, "Импорт GIF или .py", false, () -> pick(1));
         label(box, "Где показывать", 16);
         LinearLayout pos = row(box);
@@ -157,7 +228,7 @@ public class Main extends Activity {
             button(pos, pn[i], p.getInt("fppos", 0) == i, () -> { p.edit().putInt("fppos", k).apply(); finger(); });
         }
         slider(box, "Размер, % ширины экрана", "fpsize", 20, 100, 40);
-        slider(box, "Высота кнопки, % сверху", "fpy", 10, 90, 40);
+        slider(box, "Высота кнопки, % сверху", "fpy", 10, 90, 45);
         Switch sw = new Switch(this); sw.setText("Показывать и при включении экрана"); sw.setTextColor(Color.WHITE);
         sw.setChecked(p.getBoolean("fpon", false)); box.addView(sw, -1, dp(60));
         sw.setOnCheckedChangeListener((v, on) -> p.edit().putBoolean("fpon", on).apply());
@@ -248,7 +319,7 @@ public class Main extends Activity {
     }
     // подсвечивает выбранный вариант; незнакомое значение означает «Свой»
     void marks(TextView[] b, String key, String[] values) {
-        String def = key.equals("isbg") ? "#000000" : key.equals("istx") ? "#ffffff" : key.equals("isbd") ? "#55ffffff" : key.equals("ckc1") ? "#ffffff" : key.equals("ckc2") ? "#ff2030" : key.equals("ckbg") ? "#00000000" : !key.startsWith("bk") ? "" : key.endsWith(".gif") ? "#00000000" : "#05070b";
+        String def = key.equals("ifc1") ? "#2f7bff" : key.equals("iftx") ? "#ffffff" : key.equals("ifbg") ? "#000000" : key.equals("isbg") ? "#000000" : key.equals("istx") ? "#ffffff" : key.equals("isbd") ? "#55ffffff" : key.equals("ckc1") ? "#ffffff" : key.equals("ckc2") ? "#ff2030" : key.equals("ckbg") ? "#00000000" : !key.startsWith("bk") ? "" : key.endsWith(".gif") ? "#00000000" : "#05070b";
         String cur = Draw.prefs(this).getString(key, def);
         int sel = values.length - 1;
         for (int i = 0; i < values.length; i++) if (cur.equalsIgnoreCase(values[i])) sel = i;
@@ -315,40 +386,70 @@ public class Main extends Activity {
         });
         h.post(tick);
     }
-    // берёт из публичной страницы мастерской только картинку-превью (сами файлы Wallpaper Engine качает Steam)
+    // берёт картинку-превью обоев: сначала через API Steam, потом со страницы
     void steam(String link) {
         toast("Ищу...");
         work.execute(() -> {
+            StringBuilder log = new StringBuilder();
             try {
                 java.util.regex.Matcher m = java.util.regex.Pattern.compile("id=(\\d+)").matcher(link);
-                if (!m.find()) throw new Exception("В ссылке нет id=...");
-                String html = new String(get("https://steamcommunity.com/sharedfiles/filedetails/?id=" + m.group(1)), "UTF-8");
-                java.util.regex.Matcher o = java.util.regex.Pattern.compile("property=\"og:image\"\\s+content=\"([^\"]+)\"").matcher(html);
-                if (!o.find()) throw new Exception("Превью не найдено");
-                byte[] data = get(o.group(1).replace("&amp;", "&"));
+                if (!m.find()) m = java.util.regex.Pattern.compile("(\\d{6,})").matcher(link);
+                if (!m.find()) throw new Exception("в ссылке нет номера обоев");
+                String id = m.group(m.groupCount());
+                String url = null;
+                try {
+                    String r = new String(post("https://api.steampowered.com/ISteamRemoteStorage/GetPublishedFileDetails/v1/",
+                        "itemcount=1&publishedfileids%5B0%5D=" + id), "UTF-8");
+                    org.json.JSONObject d = new org.json.JSONObject(r).getJSONObject("response").getJSONArray("publishedfiledetails").getJSONObject(0);
+                    url = d.optString("preview_url", null);
+                    if (url == null || url.isEmpty()) log.append("API: нет превью; ");
+                } catch (Exception e) { log.append("API: ").append(e.getMessage()).append("; "); }
+                if (url == null || url.isEmpty()) {
+                    String html = new String(get("https://steamcommunity.com/sharedfiles/filedetails/?id=" + id), "UTF-8");
+                    java.util.regex.Matcher o = java.util.regex.Pattern.compile("(?:og:image|twitter:image)[^>]*?content=\"([^\"]+)\"").matcher(html);
+                    if (o.find()) url = o.group(1).replace("&amp;", "&");
+                    else {
+                        o = java.util.regex.Pattern.compile("(https://[^\"'\\s]*(?:steamuserimages|steamusercontent)[^\"'\\s]*)").matcher(html);
+                        if (o.find()) url = o.group(1).replace("&amp;", "&");
+                    }
+                }
+                if (url == null || url.isEmpty()) throw new Exception("превью не найдено");
+                byte[] data = get(url);
                 File f;
                 if (data.length > 3 && data[0] == 'G' && data[1] == 'I' && data[2] == 'F') {
-                    f = new File(Draw.dir(this), "steam" + m.group(1) + ".gif"); Files.write(f.toPath(), data);
+                    f = new File(Draw.dir(this), "steam" + id + ".gif"); Files.write(f.toPath(), data);
                 } else {
                     Bitmap bm = BitmapFactory.decodeByteArray(data, 0, data.length);
-                    f = new File(Draw.dir(this), "steam" + m.group(1) + ".png");
+                    if (bm == null) throw new Exception("файл не картинка");
+                    f = new File(Draw.dir(this), "steam" + id + ".png");
                     try (OutputStream out = new FileOutputStream(f)) { bm.compress(Bitmap.CompressFormat.PNG, 100, out); }
                 }
-                h.post(() -> { toast("Добавлено"); home(); });
-            } catch (Exception e) { h.post(() -> toast("Не вышло: " + e.getMessage())); }
+                h.post(() -> { toast("Добавлено в «Виджеты»"); wallpapers(); });
+            } catch (Exception e) { h.post(() -> toast("Не вышло: " + e.getMessage() + " " + log)); }
         });
     }
-    static byte[] get(String u) throws Exception {
+    static byte[] post(String u, String body) throws Exception {
         java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(u).openConnection();
-        c.setRequestProperty("User-Agent", "Mozilla/5.0"); c.setConnectTimeout(10000); c.setReadTimeout(15000);
+        c.setRequestMethod("POST"); c.setDoOutput(true); c.setConnectTimeout(10000); c.setReadTimeout(15000);
+        c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
+        try (OutputStream o = c.getOutputStream()) { o.write(body.getBytes("UTF-8")); }
         try (InputStream in = c.getInputStream(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             byte[] b = new byte[8192]; int n;
             while ((n = in.read(b)) > 0) out.write(b, 0, n);
             return out.toByteArray();
         }
     }
-    void settings() {
-        screen(2, "Настройки");
+    static byte[] get(String u) throws Exception {
+        java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(u).openConnection();
+        c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) Chrome/120"); c.setRequestProperty("Accept-Language", "en-US,en;q=0.9"); c.setRequestProperty("Cookie", "birthtime=0; wants_mature_content=1"); c.setConnectTimeout(10000); c.setReadTimeout(15000);
+        try (InputStream in = c.getInputStream(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            byte[] b = new byte[8192]; int n;
+            while ((n = in.read(b)) > 0) out.write(b, 0, n);
+            return out.toByteArray();
+        }
+    }
+    void island() {
+        screen(5, "Островок");
         SharedPreferences p = Draw.prefs(this);
         LinearLayout main = box; box = card("Динамический островок");
         Switch is = new Switch(this); is.setText("Показывать музыку сверху"); is.setTextColor(Color.WHITE);
@@ -376,7 +477,12 @@ public class Main extends Activity {
         slider(box, "Скругление", "isr", 6, 30, 26);
         slider(box, "Прозрачность, %", "isa", 20, 100, 100);
         slider(box, "Сдвиг влево / вправо", "isx", -150, 150, 0);
-        box = main; box = card("Текст и цвет анимаций");
+        box = main;
+    }
+    void settings() {
+        screen(2, "Настройки");
+        SharedPreferences p = Draw.prefs(this);
+        LinearLayout main = box; box = card("Текст и цвет анимаций");
         EditText a = field(p.getString("text", "balance")), b = field(p.getString("color", "#2f7bff"));
         button(box, "Сохранить", true, () -> {
             p.edit().putString("text", a.getText().toString()).putString("color", b.getText().toString().trim()).apply();

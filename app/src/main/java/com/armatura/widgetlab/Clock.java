@@ -16,7 +16,8 @@ public class Clock extends AppWidgetProvider {
         AlarmManager am = c.getSystemService(AlarmManager.class);
         PendingIntent next = PendingIntent.getBroadcast(c, 0, new Intent(c, Clock.class).setAction("tick"),
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        if (ids.length == 0) { am.cancel(next); return; }
+        int infos = Info.update(c);
+        if (ids.length == 0 && infos == 0) { am.cancel(next); return; }
         for (int id : ids) {
             int[] z = Draw.size(c, id, 700);
             RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.frame);
