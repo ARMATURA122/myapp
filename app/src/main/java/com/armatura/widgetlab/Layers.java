@@ -17,11 +17,12 @@ import android.widget.TextView;
 import java.util.HashMap;
 // слои поверх экрана блокировки и главного экрана: часы, инфо о телефоне, анимации
 public class Layers extends AccessibilityService {
+    static final int N = 6;
     static Layers live; static String fg = "";
     static final HashMap<String, Bitmap[]> cache = new HashMap<>();
     static final HashMap<String, int[]> ready = new HashMap<>();
     final Handler h = new Handler(Looper.getMainLooper());
-    final ImageView[] views = new ImageView[3]; final String[] keys = new String[3]; final Runnable[] loops = new Runnable[3];
+    final ImageView[] views = new ImageView[N]; final String[] keys = new String[N]; final Runnable[] loops = new Runnable[N];
     boolean home, bouncer, edit; long lastCheck; Snow snow;
     final Runnable clearer = () -> { bouncer = false; eval(); }; int sel = -1; long demo; View pill;
     final BroadcastReceiver rx = new BroadcastReceiver() {
@@ -32,13 +33,14 @@ public class Layers extends AccessibilityService {
     // кадры анимации готовятся заранее и по одному, поэтому слой появляется сразу
     static synchronized Bitmap[] frames(Context c, String name) {
         if (cache.containsKey(name)) return cache.get(name);
-        Bitmap[] f = new Bitmap[30]; int[] r = {0};
+        boolean still = name.endsWith(".png"); int cnt = still ? 1 : 30, sz = still ? 700 : 256;
+        Bitmap[] f = new Bitmap[cnt]; int[] r = {0};
         cache.put(name, f); ready.put(name, r);
         Context app = c.getApplicationContext();
         new Thread(() -> {
             try {
                 double[] l = Draw.loop(app, name);
-                for (int j = 0; j < 30; j++) { f[j] = Draw.frame(app, name, l[0] + l[1] * j / 30, 256, 256, true); r[0] = j + 1; }
+                for (int j = 0; j < cnt; j++) { f[j] = Draw.frame(app, name, l[0] + l[1] * j / cnt, sz, sz, true); r[0] = j + 1; }
             } catch (Exception ignored) { }
         }).start();
         return f;
@@ -48,7 +50,7 @@ public class Layers extends AccessibilityService {
         IntentFilter f = new IntentFilter(Intent.ACTION_SCREEN_ON);
         f.addAction(Intent.ACTION_SCREEN_OFF); f.addAction(Intent.ACTION_USER_PRESENT);
         registerReceiver(rx, f);
-        h.postDelayed(new Runnable() { public void run() { if (live == null) return; eval(); h.postDelayed(this, 30000); } }, 30000);
+        h.postDelayed(new Runnable() { public void run() { if (live == null) return; eval(); h.postDelayed(this, snow != null ? 2000 : 30000); } }, 30000);
         reload();
     }
     String launcher() {
@@ -85,10 +87,22 @@ public class Layers extends AccessibilityService {
     }
     void eval() {
         h.post(() -> {
+            // реальное окно на переднем плане: так снег не остаётся в приложениях
+            try {
+                AccessibilityNodeInfo r = getRootInActiveWindow();
+                if (r != null && r.getPackageName() != null) {
+                    String pk = r.getPackageName().toString();
+                    if (!pk.equals("com.android.systemui") && !pk.equals(getPackageName()) && !pk.equals("android")) {
+                        home = pk.equals(launcher());
+                        if (!pk.equals(fg)) { fg = pk; if (Island.live != null) Island.live.update(); }
+                    }
+                    r.recycle();
+                }
+            } catch (Exception ignored) { }
             boolean locked = getSystemService(KeyguardManager.class).isKeyguardLocked();
             boolean off = !getSystemService(PowerManager.class).isInteractive();
             SharedPreferences s = Draw.prefs(this);
-            for (int i = 0; i < 3; i++) {
+            for (int i = 0; i < N; i++) {
                 int type = s.getInt("ly" + i + "t", 0), where = s.getInt("ly" + i + "w", 0);
                 boolean want = type > 0 && !off && (edit || System.currentTimeMillis() < demo
                     || locked && !bouncer && where != 1 || !locked && home && where != 0);
@@ -118,7 +132,7 @@ public class Layers extends AccessibilityService {
     }
     void reload() {
         cache.clear(); ready.clear();
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < N; i++) {
             keys[i] = null;
             if (Draw.prefs(this).getInt("ly" + i + "t", 0) == 3) frames(this, Draw.prefs(this).getString("ly" + i + "n", "ring.py"));
         }
@@ -200,7 +214,7 @@ public class Layers extends AccessibilityService {
     }
     @Override public void onInterrupt() { }
     @Override public void onDestroy() {
-        for (int i = 0; i < 3; i++) hide(i);
+        for (int i = 0; i < N; i++) hide(i);
         if (snow != null) { try { getSystemService(WindowManager.class).removeView(snow); } catch (Exception ignored) { } snow = null; }
         live = null;
         try { unregisterReceiver(rx); } catch (Exception ignored) { }

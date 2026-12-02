@@ -60,7 +60,7 @@ public class Main extends Activity {
         hs = new HorizontalScrollView(this); hs.setHorizontalScrollBarEnabled(false); root.addView(hs, -1, -2);
         int nx = navX; hs.post(() -> hs.scrollTo(nx, 0));
         LinearLayout nav = new LinearLayout(this); nav.setPadding(dp(8), dp(4), dp(8), dp(6)); hs.addView(nav);
-        String[] tn = {"Виджеты", "Символы", "Часы", "Отпечаток", "Островок", "Обои", "Слои", "Снег", "Экран блок.", "Телефон", "Настройки"};
+        String[] tn = {"Виджеты", "Символы", "Часы", "Отпечаток", "Островок", "Обои", "Виджеты экрана", "Снег", "Экран блок.", "Телефон", "Настройки"};
         int[] tp = {0, 10, 4, 3, 5, 6, 9, 11, 8, 7, 2};
         Runnable[] ta = {this::home, this::symbols, this::clock, this::finger, this::island, this::wallpapers, this::layers, this::snow, this::lock, this::phone, this::settings};
         for (int i = 0; i < tn.length; i++) {
@@ -183,15 +183,50 @@ public class Main extends Activity {
         box = main; box = card("Вид");
         slider(box, "Плотность символов", "sycols", 20, 160, 70);
         slider(box, "Частицы вокруг", "syp", 0, 1500, 500);
+        label(box, "Режим", 14); options("symode", "Анимация (до 160 колонок)", "Чёткий PNG (до 400 колонок)");
+        slider(box, "Колонки для чёткого PNG", "syhd", 100, 400, 220);
         label(box, "Цвета", 14); options("sycol", "Цвета фото", "Один цвет (во вкладке виджета)");
         label(box, "Символы", 14); options("sychars", "Буквы из «Настроек»", "Знаки . : # @");
         label(box, "Анимация", 14); options("syanim", "Сборка из частиц", "Статично");
         button(box, "Создать виджет", true, this::makeSymbols);
         box = main;
     }
+    // чёткий режим: символы рисуются один раз в большую картинку с прозрачным фоном
+    void makeHd() {
+        toast("Рисую, это может занять несколько секунд");
+        work.execute(() -> {
+            try {
+                SharedPreferences p = Draw.prefs(this);
+                Bitmap b = Draw.load(new File(getFilesDir(), "symphoto"), 1600);
+                if (b == null) { h.post(() -> toast("Сначала выбери фото")); return; }
+                int cols = p.getInt("syhd", 220); float cw = 1600f / cols, size = cw / 0.6f, chh = size * 1.05f;
+                int rows = Math.max(1, Math.round(1600f * b.getHeight() / b.getWidth() / chh));
+                Bitmap s = Bitmap.createScaledBitmap(b, cols, rows, true);
+                Bitmap out = Bitmap.createBitmap(1600, Math.round(rows * chh), Bitmap.Config.ARGB_8888);
+                Canvas cv = new Canvas(out); Paint pt = new Paint(Paint.ANTI_ALIAS_FLAG);
+                pt.setTypeface(Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)); pt.setTextSize(size); pt.setTextAlign(Paint.Align.CENTER);
+                boolean color = p.getInt("sycol", 0) == 0, word = p.getInt("sychars", 0) == 0;
+                String text = p.getString("text", "balance") + " ", ramp = " .:-=+*#%@"; int k = 0;
+                for (int y = 0; y < rows; y++) for (int x = 0; x < cols; x++) {
+                    int px = s.getPixel(x, y);
+                    float lum = (.3f * Color.red(px) + .59f * Color.green(px) + .11f * Color.blue(px)) / 255f;
+                    if (Color.alpha(px) < 40 || lum < .06f) continue;
+                    int v = Math.min(9, (int) (lum * 10));
+                    pt.setColor(color ? Color.rgb(Math.min(255, Color.red(px) * 8 / 5 + 45), Math.min(255, Color.green(px) * 8 / 5 + 45), Math.min(255, Color.blue(px) * 8 / 5 + 45))
+                        : Color.rgb(v * 14 + 110, v * 14 + 110, v * 14 + 110));
+                    char ch = word ? text.charAt(k++ % text.length()) : ramp.charAt(v);
+                    if (ch != ' ') cv.drawText(String.valueOf(ch), x * cw + cw / 2, y * chh + size * 0.85f, pt);
+                }
+                File f = new File(Draw.dir(this), "photohd" + System.currentTimeMillis() + ".png");
+                try (OutputStream o = new FileOutputStream(f)) { out.compress(Bitmap.CompressFormat.PNG, 100, o); }
+                h.post(() -> { Draw.refresh(this); open(f.getName()); });
+            } catch (Throwable e) { h.post(() -> toast("Не вышло: " + e)); }
+        });
+    }
     void makeSymbols() {
         try {
             SharedPreferences p = Draw.prefs(this);
+            if (p.getInt("symode", 0) == 1) { makeHd(); return; }
             Bitmap b = Draw.load(new File(getFilesDir(), "symphoto"), 600);
             if (b == null) { toast("Сначала выбери фото"); return; }
             int cols = p.getInt("sycols", 36), rows = Math.max(1, (int) (cols * b.getHeight() / (float) b.getWidth() * 0.55f));
@@ -251,7 +286,7 @@ public class Main extends Activity {
             startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         });
         button(box, "Показать на 5 секунд", false, () -> { if (Layers.live != null) Layers.live.demo(); else toast("Сначала включи службу"); });
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < Layers.N; i++) {
             String q = "ly" + i;
             box = main; box = card("Слой " + (i + 1));
             options(q + "t", "Выкл", "Часы", "Телефон", "Анимация");
@@ -651,6 +686,12 @@ public class Main extends Activity {
             android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
         label(box, "Что показывать", 14); options("ismode", "Музыка", "Приложения", "Оба");
         button(box, "Выбрать приложения (до 5)", false, this::chooseApps);
+        box = main; box = card("Сообщения в островке");
+        label(box, "Приходят даже в режиме «Не беспокоить» и в играх. Положение и вид те же, что у островка.", 13);
+        sw("Показывать сообщения", "isnotif", false, null);
+        sw("Только при «Не беспокоить» или в играх", "isnotifdnd", true, null);
+        slider(box, "Сколько секунд", "isnotifsec", 2, 10, 5);
+        button(box, "От каких приложений (пусто = все)", false, () -> chooseApps("isnotifapps", 40, "Приложения для сообщений"));
         box = main; box = card("Кнопки и содержимое");
         String[] ids = {"back", "prev", "play", "next", "fwd", "open"}, names = {"Назад на 10 с", "Предыдущий трек", "Пауза / пуск", "Следующий трек", "Вперёд на 10 с", "Открыть плеер"};
         java.util.List<String> on = new java.util.ArrayList<>(java.util.Arrays.asList(p.getString("isbtns", "prev,play,next").split(",")));
@@ -706,6 +747,16 @@ public class Main extends Activity {
             p.edit().putString("text", a.getText().toString()).putString("color", b.getText().toString().trim()).apply();
             Draw.refresh(this); home();
         });
+        box = main; box = card("Расход ресурсов");
+        TextView info = label(box, "", 14);
+        Runnable upd = () -> {
+            int pss = getSystemService(android.app.ActivityManager.class).getProcessMemoryInfo(new int[] {android.os.Process.myPid()})[0].getTotalPss() / 1024;
+            info.setText("Память приложения: " + pss + " МБ\nОстровок: " + (Island.live != null ? "работает" : "выкл") + "\nСлои и снег: " + (Layers.live != null ? "работают" : "выкл")
+                + "\nОтпечаток: " + (p.getBoolean("fpen", false) ? "работает" : "выкл"));
+        };
+        upd.run();
+        button(box, "Обновить", false, upd);
+        button(box, "Расход батареи в системе", false, () -> startActivity(new Intent(Intent.ACTION_POWER_USAGE_SUMMARY)));
         box = main;
     }
     void pick(int code) { startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType(code == 5 ? "video/*" : code == 2 || code == 4 || code == 6 || code == 7 ? "image/*" : "*/*"), code); }

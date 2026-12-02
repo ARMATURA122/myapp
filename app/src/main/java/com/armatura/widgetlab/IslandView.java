@@ -12,7 +12,7 @@ import java.util.function.Consumer;
 // рисует островок: им пользуются и сам островок, и предпросмотр в приложении
 class IslandView {
     static class Data {
-        String title, artist; Bitmap art; boolean music, apps, playing, open, fake; float progress = -1; int battery = -1;
+        String title, artist; Bitmap art; boolean music, apps, playing, open, fake, note; float progress = -1; int battery = -1;
         Runnable toggle, prev, play, next, back, fwd, openApp; Consumer<Float> seek; List<String> pkgs = new ArrayList<>(); Consumer<String> launch;
     }
     static class Root extends LinearLayout {
@@ -64,6 +64,19 @@ class IslandView {
             }
         }
     }
+    static class Cover extends Drawable {
+        final Bitmap b; final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        Cover(Bitmap b) { this.b = b; }
+        @Override public void draw(Canvas cv) {
+            Rect r = getBounds(); if (r.isEmpty()) return;
+            float k = Math.max(r.width() / (float) b.getWidth(), r.height() / (float) b.getHeight());
+            int w = (int) (r.width() / k), h = (int) (r.height() / k), x = (b.getWidth() - w) / 2, y = (b.getHeight() - h) / 2;
+            cv.drawBitmap(b, new Rect(x, y, x + w, y + h), r, p);
+        }
+        @Override public void setAlpha(int a) { }
+        @Override public void setColorFilter(ColorFilter f) { }
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    }
     static Bitmap photo; static long photoTime;
     static int dp(float den, float v) { return (int) (v * den); }
     static int width(Context c, boolean open) {
@@ -81,11 +94,11 @@ class IslandView {
         if (pf.exists() && s.getBoolean("isphoto", true)) {
             if (photo == null || photoTime != pf.lastModified()) {
                 Bitmap b = Draw.load(pf, 700); photoTime = pf.lastModified();
-                if (b != null) { int h = Math.min(b.getHeight(), b.getWidth() / 3); photo = Bitmap.createBitmap(b, 0, (b.getHeight() - h) / 2, b.getWidth(), h); }
+                photo = b;
             }
             if (photo != null) {
                 GradientDrawable dim = new GradientDrawable(); dim.setColor(0x88000000); dim.setCornerRadius(rad);
-                BitmapDrawable bd = new BitmapDrawable(c.getResources(), photo);
+                Drawable bd = new Cover(photo);
                 bg = new LayerDrawable(new Drawable[] {base, bd, dim});
             }
         }
@@ -93,13 +106,13 @@ class IslandView {
         v.setOutlineProvider(new ViewOutlineProvider() { @Override public void getOutline(View x, Outline o) { o.setRoundRect(0, 0, x.getWidth(), x.getHeight(), rad); } });
         GradientDrawable st = new GradientDrawable(); st.setColor(0); st.setCornerRadius(rad); st.setStroke(dp(den, 1), Color.parseColor(s.getString("isbd", "#55ffffff"))); v.setForeground(st);
         LinearLayout top = new LinearLayout(c); top.setGravity(Gravity.CENTER_VERTICAL); v.addView(top, -1, dp(den, d.open ? 48 : 24));
-        if (s.getInt("isart", 0) == 0 && d.music) {
+        if (s.getInt("isart", 0) == 0 && (d.music || d.note)) {
             ImageView img = new ImageView(c); img.setScaleType(ImageView.ScaleType.CENTER_CROP);
             if (d.art != null) img.setImageBitmap(d.art); else img.setImageResource(R.drawable.icon);
             top.addView(img, dp(den, d.open ? 44 : 22), dp(den, d.open ? 44 : 22));
         }
-        TextView t = new TextView(c); t.setText(d.title == null ? "Музыка" : d.open && d.artist != null ? d.title + " · " + d.artist : d.title);
-        t.setTextColor(tx); t.setTextSize((d.open ? 15 : 12) * den / c.getResources().getDisplayMetrics().density); t.setSingleLine(); t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        TextView t = new TextView(c); t.setText(d.note ? d.title + "\n" + d.artist : d.title == null ? "Музыка" : d.open && d.artist != null ? d.title + " · " + d.artist : d.title);
+        t.setTextColor(tx); t.setTextSize((d.open ? 15 : 12) * den / c.getResources().getDisplayMetrics().density); if (d.note) t.setMaxLines(2); else t.setSingleLine(); t.setEllipsize(android.text.TextUtils.TruncateAt.END);
         t.setGravity(Gravity.CENTER); t.setOnClickListener(x -> { if (d.toggle != null) d.toggle.run(); });
         top.addView(t, new LinearLayout.LayoutParams(0, -1, 1));
         if (d.battery >= 0) {

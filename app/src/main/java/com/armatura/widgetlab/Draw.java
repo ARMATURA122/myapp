@@ -62,7 +62,7 @@ class Draw {
         cv.translate(prefs(c).getInt("ox" + name, 0) - 200, prefs(c).getInt("oy" + name, 0) - 200);
         try {
             if (name.endsWith(".png")) {
-                Bitmap st = stills.computeIfAbsent(name, k -> load(new File(dir(c), k), 1200));
+                Bitmap st = stills.computeIfAbsent(name, k -> load(new File(dir(c), k), 1800));
                 float k = 400f / Math.max(st.getWidth(), st.getHeight());
                 cv.translate(200, 200); cv.scale(k, k);
                 cv.drawBitmap(st, -st.getWidth() / 2f, -st.getHeight() / 2f, p);

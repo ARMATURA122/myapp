@@ -1,5 +1,9 @@
 package com.armatura.widgetlab;
+import android.app.Notification;
+import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.graphics.drawable.Drawable;
+import android.service.notification.StatusBarNotification;
 import android.bluetooth.*;
 import android.content.*;
 import android.content.res.Configuration;
@@ -19,7 +23,33 @@ public class Island extends NotificationListenerService {
     static Island live;
     final Handler h = new Handler(Looper.getMainLooper());
     MediaSessionManager sessions; MediaController player; IslandView.Root view; View pill;
-    boolean open, edit; long demoUntil; int hp = -1;
+    boolean open, edit; long demoUntil, noteUntil; int hp = -1;
+    String noteTitle, noteText; Bitmap noteIcon; PendingIntent noteIntent;
+    // сообщения показываются в окошке островка, в том числе в режиме «Не беспокоить» и в играх
+    @Override public void onNotificationPosted(StatusBarNotification sbn) {
+        SharedPreferences s = Draw.prefs(this);
+        if (!s.getBoolean("isnotif", false) || sbn.getPackageName().equals(getPackageName())) return;
+        Notification n = sbn.getNotification();
+        if ((n.flags & (Notification.FLAG_ONGOING_EVENT | Notification.FLAG_GROUP_SUMMARY)) != 0) return;
+        String cat = n.category == null ? "" : n.category;
+        if (cat.equals(Notification.CATEGORY_TRANSPORT) || cat.equals(Notification.CATEGORY_PROGRESS) || cat.equals(Notification.CATEGORY_SERVICE)
+                || cat.equals(Notification.CATEGORY_SYSTEM) || cat.equals(Notification.CATEGORY_STATUS)) return;
+        String only = s.getString("isnotifapps", "");
+        if (!only.isEmpty() && !("," + only).contains("," + sbn.getPackageName() + ",")) return;
+        if (s.getBoolean("isnotifdnd", true)) {
+            boolean dnd = getSystemService(NotificationManager.class).getCurrentInterruptionFilter() > NotificationManager.INTERRUPTION_FILTER_ALL;
+            if (!dnd && !hiddenFor(Layers.fg)) return;
+        }
+        CharSequence t = n.extras.getCharSequence(Notification.EXTRA_TITLE), x = n.extras.getCharSequence(Notification.EXTRA_TEXT);
+        if (t == null && x == null) return;
+        try {
+            Drawable dr = getPackageManager().getApplicationIcon(sbn.getPackageName());
+            noteIcon = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888); dr.setBounds(0, 0, 96, 96); dr.draw(new Canvas(noteIcon));
+        } catch (Exception e) { noteIcon = null; }
+        noteTitle = String.valueOf(t == null ? "" : t); noteText = String.valueOf(x == null ? "" : x); noteIntent = n.contentIntent;
+        long ms = s.getInt("isnotifsec", 5) * 1000L; noteUntil = System.currentTimeMillis() + ms;
+        update(); h.postDelayed(this::update, ms + 200);
+    }
     final MediaController.Callback changes = new MediaController.Callback() {
         @Override public void onPlaybackStateChanged(PlaybackState s) { update(); }
         @Override public void onMetadataChanged(MediaMetadata m) { update(); }
@@ -145,12 +175,13 @@ public class Island extends NotificationListenerService {
         h.post(() -> {
             remove();
             SharedPreferences s = Draw.prefs(this);
+            boolean note = System.currentTimeMillis() < noteUntil;
             boolean fake = edit || System.currentTimeMillis() < demoUntil, on = player != null && playing(player);
             int mode = s.getInt("ismode", 0);
             boolean music = mode != 1 && player != null && (on || open), apps = mode != 0;
-            if (live == null || !music && !apps && !fake || !fake && !s.getBoolean("isl", false)
+            if (live == null || !note && (!music && !apps && !fake || !fake && !s.getBoolean("isl", false))
                     || !android.provider.Settings.canDrawOverlays(this)) return;
-            if (!fake && (s.getBoolean("ishide", true) && landscape() || hiddenFor(Layers.fg))) return;
+            if (!fake && !note && (s.getBoolean("ishide", true) && landscape() || hiddenFor(Layers.fg))) return;
             MediaMetadata m = music && player != null ? player.getMetadata() : null;
             IslandView.Data d = new IslandView.Data();
             d.music = music || fake; d.apps = apps; d.open = open; d.playing = on || fake && player == null;
@@ -173,9 +204,13 @@ public class Island extends NotificationListenerService {
                 Intent go = getPackageManager().getLaunchIntentForPackage(pkg);
                 if (go != null) { open = false; startActivity(go.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); update(); }
             };
+            if (note) {
+                d.note = true; d.music = false; d.open = true; d.title = noteTitle; d.artist = noteText; d.art = noteIcon;
+                d.toggle = () -> { try { if (noteIntent != null) noteIntent.send(); } catch (Exception ignored) { } noteUntil = 0; update(); };
+            }
             view = IslandView.build(this, d); view.block = edit;
             float dn = getResources().getDisplayMetrics().density;
-            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(IslandView.width(this, open), -2,
+            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(IslandView.width(this, open || note), -2,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT);
             lp.gravity = (s.getInt("ispos", 0) == 0 ? Gravity.TOP : Gravity.BOTTOM) | Gravity.CENTER_HORIZONTAL;
