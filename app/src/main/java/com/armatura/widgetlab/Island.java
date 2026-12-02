@@ -3,7 +3,9 @@ import android.app.PendingIntent;
 import android.bluetooth.*;
 import android.content.*;
 import android.content.res.Configuration;
+import android.content.pm.ApplicationInfo;
 import android.graphics.*;
+import android.hardware.display.DisplayManager;
 import android.media.MediaMetadata;
 import android.media.session.*;
 import android.media.session.MediaController;
@@ -38,6 +40,21 @@ public class Island extends NotificationListenerService {
         if (view != null && view.bar != null && player != null) view.bar.set(Math.max(0, progress()));
         h.postDelayed(this, 1000);
     } };
+    final DisplayManager.DisplayListener rot = new DisplayManager.DisplayListener() {
+        @Override public void onDisplayAdded(int id) { }
+        @Override public void onDisplayRemoved(int id) { }
+        @Override public void onDisplayChanged(int id) { update(); }
+    };
+    boolean landscape() { Point p = new Point(); getSystemService(WindowManager.class).getDefaultDisplay().getRealSize(p); return p.x > p.y; }
+    // игры определяются по категории приложения или по списку, который выбрал пользователь
+    boolean hiddenFor(String pkg) {
+        if (pkg == null || pkg.isEmpty()) return false;
+        SharedPreferences s = Draw.prefs(this);
+        if (("," + s.getString("ishideapps", "") + ",").contains("," + pkg + ",")) return true;
+        if (!s.getBoolean("ishidegames", true)) return false;
+        try { ApplicationInfo ai = getPackageManager().getApplicationInfo(pkg, 0); return ai.category == ApplicationInfo.CATEGORY_GAME || (ai.flags & ApplicationInfo.FLAG_IS_GAME) != 0; }
+        catch (Exception e) { return false; }
+    }
     ComponentName me() { return new ComponentName(this, Island.class); }
     @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); update(); }
     @Override public void onListenerConnected() {
@@ -47,12 +64,14 @@ public class Island extends NotificationListenerService {
         IntentFilter f = new IntentFilter("android.bluetooth.device.action.BATTERY_LEVEL_CHANGED");
         f.addAction(BluetoothDevice.ACTION_ACL_CONNECTED); f.addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(bt, f, Context.RECEIVER_EXPORTED); else registerReceiver(bt, f);
+        getSystemService(DisplayManager.class).registerDisplayListener(rot, h);
         poll();
         choose(sessions.getActiveSessions(me()));
     }
     @Override public void onListenerDisconnected() {
         live = null;
         try { unregisterReceiver(bt); } catch (Exception ignored) { }
+        getSystemService(DisplayManager.class).unregisterDisplayListener(rot);
         if (sessions != null) sessions.removeOnActiveSessionsChangedListener(list);
         if (player != null) player.unregisterCallback(changes);
         remove();
@@ -131,7 +150,7 @@ public class Island extends NotificationListenerService {
             boolean music = mode != 1 && player != null && (on || open), apps = mode != 0;
             if (live == null || !music && !apps && !fake || !fake && !s.getBoolean("isl", false)
                     || !android.provider.Settings.canDrawOverlays(this)) return;
-            if (s.getBoolean("ishide", true) && getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE) return;
+            if (!fake && (s.getBoolean("ishide", true) && landscape() || hiddenFor(Layers.fg))) return;
             MediaMetadata m = music && player != null ? player.getMetadata() : null;
             IslandView.Data d = new IslandView.Data();
             d.music = music || fake; d.apps = apps; d.open = open; d.playing = on || fake && player == null;

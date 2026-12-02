@@ -602,20 +602,21 @@ public class Main extends Activity {
             return out.toByteArray();
         }
     }
-    void chooseApps() {
+    void chooseApps() { chooseApps("isapps", 5, "Приложения островка"); }
+    void chooseApps(String key, int max, String title) {
         android.content.pm.PackageManager pm = getPackageManager();
         java.util.List<android.content.pm.ResolveInfo> l = pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0);
         l.sort((x, y) -> x.loadLabel(pm).toString().compareToIgnoreCase(y.loadLabel(pm).toString()));
         String[] names = new String[l.size()], pk = new String[l.size()]; boolean[] on = new boolean[l.size()];
-        String cur = "," + Draw.prefs(this).getString("isapps", "") + ",";
+        String cur = "," + Draw.prefs(this).getString(key, "") + ",";
         for (int i = 0; i < l.size(); i++) {
             names[i] = l.get(i).loadLabel(pm).toString(); pk[i] = l.get(i).activityInfo.packageName; on[i] = cur.contains("," + pk[i] + ",");
         }
-        new AlertDialog.Builder(this).setTitle("Приложения островка").setMultiChoiceItems(names, on, (d, i, c) -> on[i] = c)
+        new AlertDialog.Builder(this).setTitle(title).setMultiChoiceItems(names, on, (d, i, c) -> on[i] = c)
             .setPositiveButton("Готово", (d, w) -> {
                 StringBuilder sb = new StringBuilder(); int n = 0;
-                for (int i = 0; i < on.length && n < 5; i++) if (on[i]) { sb.append(pk[i]).append(','); n++; }
-                Draw.prefs(this).edit().putString("isapps", sb.toString()).apply(); Draw.refresh(this);
+                for (int i = 0; i < on.length && n < max; i++) if (on[i]) { sb.append(pk[i]).append(','); n++; }
+                Draw.prefs(this).edit().putString(key, sb.toString()).apply(); Draw.refresh(this);
             }).show();
     }
     boolean previewOpen;
@@ -641,7 +642,9 @@ public class Main extends Activity {
         label(box, "Нажми на островок в предпросмотре, чтобы раскрыть его.", 13);
         LinearLayout main = box; box = card("Включение");
         sw("Показывать островок", "isl", false, null);
-        sw("Прятать в горизонтальном режиме (игры)", "ishide", true, null);
+        sw("Прятать в горизонтальном режиме", "ishide", true, null);
+        sw("Прятать в играх (нужна служба из «Слои»)", "ishidegames", true, null);
+        button(box, "Ещё приложения, где прятать", false, () -> chooseApps("ishideapps", 40, "Прятать островок в..."));
         button(box, "1. Разрешить поверх приложений", false, () -> startActivity(new Intent(
             android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))));
         button(box, "2. Доступ к уведомлениям (для музыки)", false, () -> startActivity(new Intent(

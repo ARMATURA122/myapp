@@ -17,7 +17,7 @@ import android.widget.TextView;
 import java.util.HashMap;
 // слои поверх экрана блокировки и главного экрана: часы, инфо о телефоне, анимации
 public class Layers extends AccessibilityService {
-    static Layers live;
+    static Layers live; static String fg = "";
     static final HashMap<String, Bitmap[]> cache = new HashMap<>();
     static final HashMap<String, int[]> ready = new HashMap<>();
     final Handler h = new Handler(Looper.getMainLooper());
@@ -79,6 +79,7 @@ public class Layers extends AccessibilityService {
             return;
         }
         if (e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || p.contains("inputmethod") || p.contains("keyboard")) return;
+        if (!p.equals(fg)) { fg = p; if (Island.live != null) Island.live.update(); }
         home = p.equals(launcher());
         eval();
     }
