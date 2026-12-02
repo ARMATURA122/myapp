@@ -54,7 +54,7 @@ class Draw {
         float sx = W / 400f, sy = H / 400f;
         if (fit == 0) sx = sy = Math.min(sx, sy);
         if (fit == 1) sx = sy = Math.max(sx, sy);
-        p.setTypeface(Typeface.MONOSPACE);
+        p.setTypeface(Typeface.create(Typeface.MONOSPACE, Typeface.BOLD));
         float z = prefs(c).getFloat("z" + name, 1f);
         cv.save();
         cv.translate(W / 2f, H / 2f);

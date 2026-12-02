@@ -44,16 +44,21 @@ public class Main extends Activity {
     GradientDrawable shape(int fill, int stroke) {
         GradientDrawable g = new GradientDrawable(); g.setColor(fill); g.setCornerRadius(dp(22)); g.setStroke(dp(1), stroke); return g;
     }
+    ScrollView sv; HorizontalScrollView hs; int navX; final int[] scrollSave = new int[16];
     void screen(int p, String title) {
         if (p == 1 && false) return;
+        if (sv != null) scrollSave[page] = sv.getScrollY();
+        if (hs != null) navX = hs.getScrollX();
         page = p; h.removeCallbacksAndMessages(null);
         LinearLayout root = new LinearLayout(this); root.setOrientation(1); root.setBackgroundColor(0xFF0D0714);
         LinearLayout top = row(root); top.setGravity(Gravity.CENTER_VERTICAL); top.setPadding(dp(18), dp(16), dp(18), dp(8));
         ImageView logo = new ImageView(this); logo.setImageResource(R.drawable.icon); top.addView(logo, dp(44), dp(44));
         label(top, title, 24).setPadding(dp(12), 0, 0, 0);
         box = new LinearLayout(this); box.setOrientation(1); box.setPadding(dp(12), 0, dp(12), dp(16));
-        ScrollView sv = new ScrollView(this); sv.addView(box); root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
-        HorizontalScrollView hs = new HorizontalScrollView(this); hs.setHorizontalScrollBarEnabled(false); root.addView(hs, -1, -2);
+        sv = new ScrollView(this); sv.setVerticalScrollBarEnabled(false); sv.addView(box);
+        int target = p == 1 ? 0 : scrollSave[p]; sv.post(() -> sv.scrollTo(0, target)); root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
+        hs = new HorizontalScrollView(this); hs.setHorizontalScrollBarEnabled(false); root.addView(hs, -1, -2);
+        int nx = navX; hs.post(() -> hs.scrollTo(nx, 0));
         LinearLayout nav = new LinearLayout(this); nav.setPadding(dp(8), dp(4), dp(8), dp(6)); hs.addView(nav);
         String[] tn = {"Виджеты", "Символы", "Часы", "Отпечаток", "Островок", "Обои", "Слои", "Снег", "Экран блок.", "Телефон", "Настройки"};
         int[] tp = {0, 10, 4, 3, 5, 6, 9, 11, 8, 7, 2};
@@ -177,7 +182,7 @@ public class Main extends Activity {
         button(box, "Выбрать фото", true, () -> pick(6));
         box = main; box = card("Вид");
         slider(box, "Плотность символов", "sycols", 20, 100, 55);
-        slider(box, "Частицы вокруг", "syp", 0, 500, 200);
+        slider(box, "Частицы вокруг", "syp", 0, 800, 300);
         label(box, "Цвета", 14); options("sycol", "Цвета фото", "Один цвет (во вкладке виджета)");
         label(box, "Символы", 14); options("sychars", "Буквы из «Настроек»", "Знаки . : # @");
         label(box, "Анимация", 14); options("syanim", "Сборка из частиц", "Статично");
@@ -197,20 +202,20 @@ public class Main extends Activity {
             for (int y = 0; y < rows; y++) for (int x = 0; x < cols; x++) {
                 int px = s.getPixel(x, y);
                 float lum = (.3f * Color.red(px) + .59f * Color.green(px) + .11f * Color.blue(px)) / 255f;
-                if (Color.alpha(px) < 40 || lum < .12f) continue;
+                if (Color.alpha(px) < 40 || lum < .08f) continue;
                 int v = Math.min(9, (int) (lum * 10));
-                String col = color ? String.format("%02x%02x%02x", Math.min(255, Color.red(px) * 5 / 4), Math.min(255, Color.green(px) * 5 / 4), Math.min(255, Color.blue(px) * 5 / 4))
-                    : String.format("%02x%02x%02x", v * 28, v * 28, v * 28);
+                String col = color ? String.format("%02x%02x%02x", Math.min(255, Color.red(px) * 8 / 5 + 45), Math.min(255, Color.green(px) * 8 / 5 + 45), Math.min(255, Color.blue(px) * 8 / 5 + 45))
+                    : String.format("%02x%02x%02x", v * 14 + 110, v * 14 + 110, v * 14 + 110);
                 sb.append("(").append(x).append(",").append(y).append(",'").append(col).append("',").append(v).append("),");
                 if (++n % 8 == 0) sb.append("\n");
             }
             if (n == 0) { toast("Фото слишком тёмное"); return; }
-            sb.append("]\nR = random.Random(3)\nSC = [(R.uniform(-1, 1), R.uniform(-1, 1)) for _ in CELLS]\nRAMP = ' .:-=+*#%@'\n\n");
+            sb.append("]\nR = random.Random(3)\nSC = [(R.uniform(-1, 1), R.uniform(-1, 1)) for _ in CELLS]\nRAMP = ' .:-=+*#%@'\nMARKS = '·•*+✦.:°'\n\n");
             sb.append("def draw(c, t, o):\n    p = t % 6\n    k = ").append(still ? "1" : "min(1, p / 1.8, (6 - p) / 1.2)").append("\n    word = o['text'] + ' '\n");
             sb.append("    e = k * k * (3 - 2 * k)\n    for i, (x, y, col, v) in enumerate(CELLS):\n");
             sb.append("        px = 200 + (x - COLS / 2) * S + SC[i][0] * 200 * (1 - e)\n        py = 200 + (y - ROWS / 2) * S * 1.8 + SC[i][1] * 200 * (1 - e)\n");
-            sb.append("        ch = ").append(word ? "word[i % len(word)]" : "RAMP[v]").append("\n        c.text(px, py, ch, '#' + col, S * 1.7)\n");
-            sb.append("    for j in range(" + p.getInt("syp", 200) + "):\n        a = j * 2.399 + t * .25 * (1 + j % 3)\n        r = 40 + (j * 37 % 170) + 12 * math.sin(t + j)\n        col = CELLS[j * 7 % len(CELLS)][2]\n        c.circle(200 + r * math.cos(a), 200 + r * math.sin(a), 1 + j % 3, '#' + col)\n");
+            sb.append("        ch = ").append(word ? "word[i % len(word)]" : "RAMP[v]").append("\n        if v >= 7:\n            c.circle(px, py, S * 1.1, '#33' + col)\n        c.text(px, py, ch, '#' + col, S * 2.0)\n");
+            sb.append("    for j in range(" + p.getInt("syp", 300) + "):\n        a = j * 2.399 + t * .25 * (1 + j % 3)\n        r = 30 + (j * 37 % 200) + 14 * math.sin(t + j)\n        col = CELLS[j * 7 % len(CELLS)][2]\n        k2 = 1 + .5 * math.sin(t * 3 + j)\n        x, y = 200 + r * math.cos(a), 200 + r * math.sin(a)\n        if j % 3 == 0:\n            c.circle(x, y, (1 + j % 3) * k2, '#' + col)\n        else:\n            c.text(x, y, MARKS[j % len(MARKS)], '#' + col, (6 + j % 9) * k2)\n");
             File f = new File(Draw.dir(this), "photo" + System.currentTimeMillis() + ".py");
             write(f, sb.toString());
             Draw.refresh(this); open(f.getName());

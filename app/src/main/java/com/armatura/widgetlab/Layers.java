@@ -22,9 +22,12 @@ public class Layers extends AccessibilityService {
     static final HashMap<String, int[]> ready = new HashMap<>();
     final Handler h = new Handler(Looper.getMainLooper());
     final ImageView[] views = new ImageView[3]; final String[] keys = new String[3]; final Runnable[] loops = new Runnable[3];
-    boolean home, bouncer, edit; long lastCheck; Snow snow; int sel = -1; long demo; View pill;
+    boolean home, bouncer, edit; long lastCheck; Snow snow;
+    final Runnable clearer = () -> { bouncer = false; eval(); }; int sel = -1; long demo; View pill;
     final BroadcastReceiver rx = new BroadcastReceiver() {
-        @Override public void onReceive(Context c, Intent i) { bouncer = false; eval(); h.postDelayed(Layers.this::eval, 400); h.postDelayed(Layers.this::eval, 1500); }
+        @Override public void onReceive(Context c, Intent i) { bouncer = false;
+            if (snow != null && Intent.ACTION_SCREEN_ON.equals(i.getAction()) && Draw.prefs(c).getInt("snwhere", 2) != 1) snow.setVisibility(View.VISIBLE);
+            eval(); h.postDelayed(Layers.this::eval, 400); h.postDelayed(Layers.this::eval, 1500); }
     };
     // кадры анимации готовятся заранее и по одному, поэтому слой появляется сразу
     static synchronized Bitmap[] frames(Context c, String name) {
@@ -55,6 +58,7 @@ public class Layers extends AccessibilityService {
     @Override public void onAccessibilityEvent(AccessibilityEvent e) {
         if (e.getPackageName() == null) return;
         String p = e.getPackageName().toString();
+        if (p.equals(getPackageName()) || p.equals("android")) return;
         if (p.equals("com.android.systemui")) {
             // экран ввода пароля, PIN или ключа: слои и снег прячутся
             long now = SystemClock.uptimeMillis();
@@ -70,7 +74,8 @@ public class Layers extends AccessibilityService {
                 }
                 root.recycle();
             }
-            if (b != bouncer) { bouncer = b; eval(); }
+            if (b) { h.removeCallbacks(clearer); if (!bouncer) { bouncer = true; eval(); } }
+            else if (bouncer) { h.removeCallbacks(clearer); h.postDelayed(clearer, 700); }
             return;
         }
         if (e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || p.contains("inputmethod") || p.contains("keyboard")) return;
@@ -89,17 +94,23 @@ public class Layers extends AccessibilityService {
                 if (want) show(i, type); else hide(i);
             }
             int sw = s.getInt("snwhere", 2);
-            boolean wantSnow = s.getBoolean("snon", false) && !off && !edit && (locked && !bouncer && sw != 1 || !locked && home && sw != 0);
-            if (wantSnow && snow == null) {
-                snow = new Snow(this);
+            boolean snowOn = s.getBoolean("snon", false);
+            if (snowOn && snow == null) {
+                snow = new Snow(this); snow.setVisibility(View.INVISIBLE);
                 WindowManager.LayoutParams lp = new WindowManager.LayoutParams(-1, -1, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
                     | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED, PixelFormat.TRANSLUCENT);
                 lp.preferredRefreshRate = 120f;
                 try { getSystemService(WindowManager.class).addView(snow, lp); } catch (Exception ex) { snow = null; }
-            } else if (!wantSnow && snow != null) {
+            } else if (!snowOn && snow != null) {
                 try { getSystemService(WindowManager.class).removeView(snow); } catch (Exception ignored) { }
                 snow = null;
+            }
+            // окно снега остаётся на месте, меняется только видимость, поэтому нет задержки и мигания
+            if (snow != null) {
+                boolean vis = !off && !edit && (locked && !bouncer && sw != 1 || !locked && home && sw != 0);
+                int want = vis ? View.VISIBLE : View.INVISIBLE;
+                if (snow.getVisibility() != want) snow.setVisibility(want);
             }
         });
     }
