@@ -24,7 +24,7 @@ public class Island extends NotificationListenerService {
     final Handler h = new Handler(Looper.getMainLooper());
     MediaSessionManager sessions; MediaController player; IslandView.Root view; View pill;
     boolean open, edit; long demoUntil, noteUntil; int hp = -1;
-    String noteTitle, noteText; Bitmap noteIcon; PendingIntent noteIntent;
+    String noteTitle, noteText; Bitmap noteIcon; PendingIntent noteIntent; boolean noteOpen;
     // сообщения показываются в окошке островка, в том числе в режиме «Не беспокоить» и в играх
     @Override public void onNotificationPosted(StatusBarNotification sbn) {
         SharedPreferences s = Draw.prefs(this);
@@ -46,7 +46,7 @@ public class Island extends NotificationListenerService {
             Drawable dr = getPackageManager().getApplicationIcon(sbn.getPackageName());
             noteIcon = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888); dr.setBounds(0, 0, 96, 96); dr.draw(new Canvas(noteIcon));
         } catch (Exception e) { noteIcon = null; }
-        noteTitle = String.valueOf(t == null ? "" : t); noteText = String.valueOf(x == null ? "" : x); noteIntent = n.contentIntent;
+        noteTitle = String.valueOf(t == null ? "" : t); noteText = String.valueOf(x == null ? "" : x); noteIntent = n.contentIntent; noteOpen = false;
         long ms = s.getInt("isnotifsec", 5) * 1000L; noteUntil = System.currentTimeMillis() + ms;
         update(); h.postDelayed(this::update, ms + 200);
     }
@@ -150,6 +150,11 @@ public class Island extends NotificationListenerService {
         h.removeCallbacks(ticker);
         if (view != null) { try { getSystemService(WindowManager.class).removeView(view); } catch (Exception ignored) { } view = null; }
     }
+    void demoNote() {
+        noteTitle = "Алекс"; noteText = "Привет! Го в игру вечером? Я уже в лобби, жду тебя. Если не зайдёшь, начну без тебя.";
+        noteIcon = BitmapFactory.decodeResource(getResources(), R.drawable.icon); noteIntent = null; noteOpen = false;
+        noteUntil = System.currentTimeMillis() + 7000; update(); h.postDelayed(this::update, 7200);
+    }
     void demo() { demoUntil = System.currentTimeMillis() + 4000; update(); h.postDelayed(this::update, 4100); }
     void toggle() { open = !open; update(); }
     void startEdit() {
@@ -206,7 +211,13 @@ public class Island extends NotificationListenerService {
             };
             if (note) {
                 d.note = true; d.music = false; d.open = true; d.title = noteTitle; d.artist = noteText; d.art = noteIcon;
-                d.toggle = () -> { try { if (noteIntent != null) noteIntent.send(); } catch (Exception ignored) { } noteUntil = 0; update(); };
+                d.noteFull = noteOpen;
+                // первое нажатие раскрывает сообщение, чтобы его прочитать, второе открывает приложение
+                d.toggle = () -> {
+                    if (!noteOpen) { noteOpen = true; noteUntil = System.currentTimeMillis() + 10000; update(); h.postDelayed(this::update, 10200); return; }
+                    try { if (noteIntent != null) noteIntent.send(); } catch (Exception ignored) { }
+                    noteOpen = false; noteUntil = 0; update();
+                };
             }
             view = IslandView.build(this, d); view.block = edit;
             float dn = getResources().getDisplayMetrics().density;
@@ -214,7 +225,7 @@ public class Island extends NotificationListenerService {
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT);
             lp.gravity = (s.getInt("ispos", 0) == 0 ? Gravity.TOP : Gravity.BOTTOM) | Gravity.CENTER_HORIZONTAL;
-            lp.y = (int) (s.getInt("isy", 4) * dn); lp.x = (int) (s.getInt("isx", 0) * dn);
+            lp.y = (int) (s.getInt(Draw.k(this, "isy"), s.getInt("isy", 4)) * dn); lp.x = (int) (s.getInt(Draw.k(this, "isx"), s.getInt("isx", 0)) * dn);
             if (edit) {
                 int sign = s.getInt("ispos", 0) == 0 ? 1 : -1; float[] o = new float[2];
                 view.setOnTouchListener((vw, ev) -> {
@@ -223,7 +234,7 @@ public class Island extends NotificationListenerService {
                         lp.x = (int) (ev.getRawX() - o[0]); lp.y = (int) (sign * (ev.getRawY() - o[1]));
                         getSystemService(WindowManager.class).updateViewLayout(view, lp);
                     } else if (ev.getAction() == MotionEvent.ACTION_UP) {
-                        s.edit().putInt("isx", Math.round(lp.x / dn)).putInt("isy", Math.max(0, Math.round(lp.y / dn))).apply();
+                        s.edit().putInt(Draw.k(this, "isx"), Math.round(lp.x / dn)).putInt(Draw.k(this, "isy"), Math.max(0, Math.round(lp.y / dn))).apply();
                     }
                     return true;
                 });

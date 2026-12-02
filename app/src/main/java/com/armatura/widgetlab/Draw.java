@@ -4,10 +4,15 @@ import android.appwidget.AppWidgetManager;
 import android.content.*;
 import android.widget.RemoteViews;
 import android.graphics.*;
+import android.view.WindowManager;
 import com.chaquo.python.Python;
 import org.json.JSONArray;
 import java.io.File;
 class Draw {
+    // размеры и положение для обычного и перевёрнутого экрана хранятся отдельно (ключ с буквой L)
+    static int[] screen(Context c) { Point p = new Point(); c.getSystemService(WindowManager.class).getDefaultDisplay().getRealSize(p); return new int[] {p.x, p.y}; }
+    static boolean land(Context c) { int[] s = screen(c); return s[0] > s[1]; }
+    static String k(Context c, String base) { return land(c) ? base + "L" : base; }
     static File dir(Context c) { File d = new File(c.getFilesDir(), "widgets"); d.mkdirs(); return d; }
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("p", 0); }
     static Bitmap frame(Context c, String name, double t) { return frame(c, name, t, 400, 400); }

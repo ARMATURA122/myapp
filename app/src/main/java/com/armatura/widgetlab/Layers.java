@@ -18,7 +18,13 @@ import java.util.HashMap;
 // слои поверх экрана блокировки и главного экрана: часы, инфо о телефоне, анимации
 public class Layers extends AccessibilityService {
     static final int N = 6;
-    static Layers live; static String fg = "";
+    static Layers live;
+    int gi(SharedPreferences s, String base, int def) { return s.getInt(Draw.k(this, base), s.getInt(base, def)); }
+    final android.hardware.display.DisplayManager.DisplayListener rot = new android.hardware.display.DisplayManager.DisplayListener() {
+        @Override public void onDisplayAdded(int id) { }
+        @Override public void onDisplayRemoved(int id) { }
+        @Override public void onDisplayChanged(int id) { for (int i = 0; i < N; i++) keys[i] = null; eval(); }
+    }; static String fg = "";
     static final HashMap<String, Bitmap[]> cache = new HashMap<>();
     static final HashMap<String, int[]> ready = new HashMap<>();
     final Handler h = new Handler(Looper.getMainLooper());
@@ -50,6 +56,7 @@ public class Layers extends AccessibilityService {
         IntentFilter f = new IntentFilter(Intent.ACTION_SCREEN_ON);
         f.addAction(Intent.ACTION_SCREEN_OFF); f.addAction(Intent.ACTION_USER_PRESENT);
         registerReceiver(rx, f);
+        getSystemService(android.hardware.display.DisplayManager.class).registerDisplayListener(rot, h);
         h.postDelayed(new Runnable() { public void run() { if (live == null) return; eval(); h.postDelayed(this, snow != null ? 2000 : 30000); } }, 30000);
         reload();
     }
@@ -148,8 +155,8 @@ public class Layers extends AccessibilityService {
             b.setOnClickListener(v -> {
                 if (s.equals("Готово")) { edit = false; if (pill != null) { getSystemService(WindowManager.class).removeView(pill); pill = null; } reload(); return; }
                 if (sel >= 0) {
-                    int cur = Draw.prefs(this).getInt("ly" + sel + "s", 60);
-                    Draw.prefs(this).edit().putInt("ly" + sel + "s", Math.max(10, Math.min(100, cur + (s.equals("+") ? 5 : -5)))).apply();
+                    int cur = gi(Draw.prefs(this), "ly" + sel + "s", 60);
+                    Draw.prefs(this).edit().putInt(Draw.k(this, "ly" + sel + "s"), Math.max(10, Math.min(100, cur + (s.equals("+") ? 5 : -5)))).apply();
                     reload();
                 }
             });
@@ -170,16 +177,17 @@ public class Layers extends AccessibilityService {
     void show(int i, int type) {
         SharedPreferences s = Draw.prefs(this);
         String name = s.getString("ly" + i + "n", "ring.py");
-        String key = type + "," + s.getInt("ly" + i + "x", 50) + "," + s.getInt("ly" + i + "y", 20) + "," + s.getInt("ly" + i + "s", 60) + "," + name + edit + sel;
+        String key = type + "," + gi(s, "ly" + i + "x", 50) + "," + gi(s, "ly" + i + "y", 20) + "," + gi(s, "ly" + i + "s", 60) + "," + name + edit + sel;
         if (views[i] != null && key.equals(keys[i])) { if (type < 3) views[i].setImageBitmap(render(i, type)); return; }
         hide(i); keys[i] = key;
-        DisplayMetrics m = getResources().getDisplayMetrics();
-        int w = m.widthPixels * s.getInt("ly" + i + "s", 60) / 100, ht = type == 1 ? w / 2 : type == 2 ? w * 3 / 4 : w;
+        DisplayMetrics m = new DisplayMetrics(); m.setTo(getResources().getDisplayMetrics());
+        int[] scr = Draw.screen(this); m.widthPixels = scr[0]; m.heightPixels = scr[1];
+        int w = m.widthPixels * gi(s, "ly" + i + "s", 60) / 100, ht = type == 1 ? w / 2 : type == 2 ? w * 3 / 4 : w;
         int flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
             | (edit ? 0 : WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(w, ht, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, flags, PixelFormat.TRANSLUCENT);
         lp.gravity = Gravity.TOP | Gravity.START;
-        lp.x = m.widthPixels * s.getInt("ly" + i + "x", 50) / 100 - w / 2; lp.y = m.heightPixels * s.getInt("ly" + i + "y", 20) / 100 - ht / 2;
+        lp.x = m.widthPixels * gi(s, "ly" + i + "x", 50) / 100 - w / 2; lp.y = m.heightPixels * gi(s, "ly" + i + "y", 20) / 100 - ht / 2;
         ImageView v = new ImageView(this); views[i] = v;
         if (edit) {
             v.setBackgroundColor(sel == i ? 0x66FF2030 : 0x33FFFFFF);
@@ -190,8 +198,8 @@ public class Layers extends AccessibilityService {
                     lp.x = (int) (ev.getRawX() - d[0]); lp.y = (int) (ev.getRawY() - d[1]);
                     getSystemService(WindowManager.class).updateViewLayout(v, lp);
                 } else if (ev.getAction() == MotionEvent.ACTION_UP) {
-                    Draw.prefs(this).edit().putInt("ly" + i + "x", Math.max(0, Math.min(100, (lp.x + w / 2) * 100 / m.widthPixels)))
-                        .putInt("ly" + i + "y", Math.max(0, Math.min(100, (lp.y + ht / 2) * 100 / m.heightPixels))).apply();
+                    Draw.prefs(this).edit().putInt(Draw.k(this, "ly" + i + "x"), Math.max(0, Math.min(100, (lp.x + w / 2) * 100 / m.widthPixels)))
+                        .putInt(Draw.k(this, "ly" + i + "y"), Math.max(0, Math.min(100, (lp.y + ht / 2) * 100 / m.heightPixels))).apply();
                     keys[i] = null; eval();
                 }
                 return true;
@@ -209,7 +217,7 @@ public class Layers extends AccessibilityService {
         loops[i].run();
     }
     Bitmap render(int i, int type) {
-        int w = getResources().getDisplayMetrics().widthPixels * Draw.prefs(this).getInt("ly" + i + "s", 60) / 100;
+        int w = Draw.screen(this)[0] * gi(Draw.prefs(this), "ly" + i + "s", 60) / 100;
         return type == 1 ? Clock.render(this, w, w / 2) : Info.render(this, w, w * 3 / 4);
     }
     @Override public void onInterrupt() { }
@@ -218,6 +226,7 @@ public class Layers extends AccessibilityService {
         if (snow != null) { try { getSystemService(WindowManager.class).removeView(snow); } catch (Exception ignored) { } snow = null; }
         live = null;
         try { unregisterReceiver(rx); } catch (Exception ignored) { }
+        getSystemService(android.hardware.display.DisplayManager.class).unregisterDisplayListener(rot);
         super.onDestroy();
     }
 }

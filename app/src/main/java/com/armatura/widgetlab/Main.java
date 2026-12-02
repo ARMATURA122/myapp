@@ -280,6 +280,7 @@ public class Main extends Activity {
         LinearLayout main = box; box = card("Как это работает");
         label(box, "Служба специальных возможностей рисует выбранное поверх экрана блокировки и главного экрана. Значки и сетку лаунчера она менять не может.", 14);
         button(box, "1. Включить службу", true, () -> startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+        label(box, "Горизонтальный экран: нажми «Режим макета», поверни телефон и двигай слои. Положение для него запоминается отдельно.", 13);
         button(box, "Режим макета: двигать слои пальцем", true, () -> {
             if (Layers.live == null) { toast("Сначала включи службу"); return; }
             Layers.live.startEdit();
@@ -654,7 +655,7 @@ public class Main extends Activity {
                 Draw.prefs(this).edit().putString(key, sb.toString()).apply(); Draw.refresh(this);
             }).show();
     }
-    boolean previewOpen;
+    boolean previewOpen, noteFullPreview;
     void sw(String title, String key, boolean def, Runnable extra) {
         Switch w = new Switch(this); w.setText(title); w.setTextColor(Color.WHITE); w.setChecked(Draw.prefs(this).getBoolean(key, def)); box.addView(w, -1, dp(50));
         w.setOnCheckedChangeListener((v, on) -> { Draw.prefs(this).edit().putBoolean(key, on).apply(); if (extra != null) extra.run(); Draw.refresh(this); });
@@ -664,11 +665,21 @@ public class Main extends Activity {
         SharedPreferences p = Draw.prefs(this);
         FrameLayout prev = new FrameLayout(this); prev.setBackground(shape(0xFF0A0612, 0xFF3A2757)); prev.setPadding(0, dp(14), 0, dp(14));
         box.addView(prev, -1, dp(190));
+        label(box, "Так будет выглядеть сообщение в игре. Нажми, чтобы прочитать целиком.", 13);
+        FrameLayout prev2 = new FrameLayout(this); prev2.setBackground(shape(0xFF0A0612, 0xFF3A2757)); prev2.setPadding(0, dp(14), 0, dp(14));
+        box.addView(prev2, -1, dp(190));
+        Bitmap ico = BitmapFactory.decodeResource(getResources(), R.drawable.icon);
         tick = () -> {
             IslandView.Data d = new IslandView.Data();
             d.music = true; d.open = previewOpen; d.playing = true; d.title = "Название трека"; d.artist = "Исполнитель"; d.progress = .4f;
             d.battery = p.getBoolean("ishp", false) ? 80 : -1; d.apps = p.getInt("ismode", 0) != 0; d.toggle = () -> previewOpen = !previewOpen;
             for (String pkg : p.getString("isapps", "").split(",")) if (!pkg.isEmpty()) d.pkgs.add(pkg);
+            IslandView.Data n = new IslandView.Data();
+            n.note = true; n.open = true; n.noteFull = noteFullPreview; n.title = "Алекс"; n.art = ico;
+            n.artist = "Привет! Го в игру вечером? Я уже в лобби, жду тебя. Если не зайдёшь, начну без тебя.";
+            n.toggle = () -> noteFullPreview = !noteFullPreview;
+            prev2.removeAllViews();
+            prev2.addView(IslandView.build(this, n), new FrameLayout.LayoutParams(IslandView.width(this, true), -2, Gravity.CENTER_HORIZONTAL | Gravity.TOP));
             prev.removeAllViews();
             prev.addView(IslandView.build(this, d), new FrameLayout.LayoutParams(IslandView.width(this, previewOpen), -2, Gravity.CENTER_HORIZONTAL | Gravity.TOP));
             if (page == 5 && prev.isAttachedToWindow()) h.postDelayed(tick, 600);
@@ -729,10 +740,14 @@ public class Main extends Activity {
         label(box, "Сверху или снизу", 14); options("ispos", "Сверху", "Снизу");
         slider(box, "Отступ", "isy", 0, 600, 4);
         slider(box, "Сдвиг влево / вправо", "isx", -400, 400, 0);
+        label(box, "Горизонтальный экран: выключи «Прятать в горизонтальном режиме», нажми «Режим макета», поверни телефон и двигай островок. Положение запоминается отдельно.", 13);
         button(box, "Режим макета: двигать островок", true, () -> {
             if (Island.live == null) { toast("Сначала дай доступ к уведомлениям"); return; }
             Island.live.startEdit();
             startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        });
+        button(box, "Показать сообщение в игре (поверни телефон)", false, () -> {
+            if (Island.live != null) Island.live.demoNote(); else toast("Сначала дай доступ к уведомлениям");
         });
         button(box, "Показать пример на экране", false, () -> { if (Island.live != null) Island.live.demo(); else toast("Сначала дай доступ к уведомлениям"); });
         box = main;

@@ -12,7 +12,7 @@ import java.util.function.Consumer;
 // рисует островок: им пользуются и сам островок, и предпросмотр в приложении
 class IslandView {
     static class Data {
-        String title, artist; Bitmap art; boolean music, apps, playing, open, fake, note; float progress = -1; int battery = -1;
+        String title, artist; Bitmap art; boolean music, apps, playing, open, fake, note, noteFull; float progress = -1; int battery = -1;
         Runnable toggle, prev, play, next, back, fwd, openApp; Consumer<Float> seek; List<String> pkgs = new ArrayList<>(); Consumer<String> launch;
     }
     static class Root extends LinearLayout {
@@ -105,14 +105,14 @@ class IslandView {
         v.setBackground(bg); v.setClipToOutline(true);
         v.setOutlineProvider(new ViewOutlineProvider() { @Override public void getOutline(View x, Outline o) { o.setRoundRect(0, 0, x.getWidth(), x.getHeight(), rad); } });
         GradientDrawable st = new GradientDrawable(); st.setColor(0); st.setCornerRadius(rad); st.setStroke(dp(den, 1), Color.parseColor(s.getString("isbd", "#55ffffff"))); v.setForeground(st);
-        LinearLayout top = new LinearLayout(c); top.setGravity(Gravity.CENTER_VERTICAL); v.addView(top, -1, dp(den, d.open ? 48 : 24));
+        LinearLayout top = new LinearLayout(c); top.setGravity(Gravity.CENTER_VERTICAL); v.addView(top, -1, d.noteFull ? -2 : dp(den, d.open ? 48 : 24));
         if (s.getInt("isart", 0) == 0 && (d.music || d.note)) {
             ImageView img = new ImageView(c); img.setScaleType(ImageView.ScaleType.CENTER_CROP);
             if (d.art != null) img.setImageBitmap(d.art); else img.setImageResource(R.drawable.icon);
             top.addView(img, dp(den, d.open ? 44 : 22), dp(den, d.open ? 44 : 22));
         }
         TextView t = new TextView(c); t.setText(d.note ? d.title + "\n" + d.artist : d.title == null ? "Музыка" : d.open && d.artist != null ? d.title + " · " + d.artist : d.title);
-        t.setTextColor(tx); t.setTextSize((d.open ? 15 : 12) * den / c.getResources().getDisplayMetrics().density); if (d.note) t.setMaxLines(2); else t.setSingleLine(); t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        t.setTextColor(tx); t.setTextSize((d.open ? 15 : 12) * den / c.getResources().getDisplayMetrics().density); if (d.note) t.setMaxLines(d.noteFull ? 8 : 2); else t.setSingleLine(); t.setEllipsize(android.text.TextUtils.TruncateAt.END);
         t.setGravity(Gravity.CENTER); t.setOnClickListener(x -> { if (d.toggle != null) d.toggle.run(); });
         top.addView(t, new LinearLayout.LayoutParams(0, -1, 1));
         if (d.battery >= 0) {
