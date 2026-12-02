@@ -175,14 +175,14 @@ public class Main extends Activity {
     void symbols() {
         screen(10, "Фото в символы");
         LinearLayout main = box; box = card("Фото");
-        label(box, "Фото превращается в анимированный код из символов, как в примере с инь-янем. Лучше всего подходят фото на тёмном фоне.", 14);
+        label(box, "Выше 100 символов и 1000 частиц анимация может подтормаживать. Фото превращается в анимированный код из символов, как в примере с инь-янем. Лучше всего подходят фото на тёмном фоне.", 14);
         ImageView img = new ImageView(this); box.addView(img, -1, dp(180));
         Bitmap b = Draw.load(new File(getFilesDir(), "symphoto"), 400);
         if (b != null) img.setImageBitmap(b);
         button(box, "Выбрать фото", true, () -> pick(6));
         box = main; box = card("Вид");
-        slider(box, "Плотность символов", "sycols", 20, 100, 55);
-        slider(box, "Частицы вокруг", "syp", 0, 800, 300);
+        slider(box, "Плотность символов", "sycols", 20, 160, 70);
+        slider(box, "Частицы вокруг", "syp", 0, 1500, 500);
         label(box, "Цвета", 14); options("sycol", "Цвета фото", "Один цвет (во вкладке виджета)");
         label(box, "Символы", 14); options("sychars", "Буквы из «Настроек»", "Знаки . : # @");
         label(box, "Анимация", 14); options("syanim", "Сборка из частиц", "Статично");
@@ -215,7 +215,7 @@ public class Main extends Activity {
             sb.append("    e = k * k * (3 - 2 * k)\n    for i, (x, y, col, v) in enumerate(CELLS):\n");
             sb.append("        px = 200 + (x - COLS / 2) * S + SC[i][0] * 200 * (1 - e)\n        py = 200 + (y - ROWS / 2) * S * 1.8 + SC[i][1] * 200 * (1 - e)\n");
             sb.append("        ch = ").append(word ? "word[i % len(word)]" : "RAMP[v]").append("\n        if v >= 7:\n            c.circle(px, py, S * 1.1, '#33' + col)\n        c.text(px, py, ch, '#' + col, S * 2.0)\n");
-            sb.append("    for j in range(" + p.getInt("syp", 300) + "):\n        a = j * 2.399 + t * .25 * (1 + j % 3)\n        r = 30 + (j * 37 % 200) + 14 * math.sin(t + j)\n        col = CELLS[j * 7 % len(CELLS)][2]\n        k2 = 1 + .5 * math.sin(t * 3 + j)\n        x, y = 200 + r * math.cos(a), 200 + r * math.sin(a)\n        if j % 3 == 0:\n            c.circle(x, y, (1 + j % 3) * k2, '#' + col)\n        else:\n            c.text(x, y, MARKS[j % len(MARKS)], '#' + col, (6 + j % 9) * k2)\n");
+            sb.append("    for j in range(" + p.getInt("syp", 500) + "):\n        a = j * 2.399 + t * .25 * (1 + j % 3)\n        r = 30 + (j * 37 % 200) + 14 * math.sin(t + j)\n        col = CELLS[j * 7 % len(CELLS)][2]\n        k2 = 1 + .5 * math.sin(t * 3 + j)\n        x, y = 200 + r * math.cos(a), 200 + r * math.sin(a)\n        if j % 3 == 0:\n            c.circle(x, y, (1 + j % 3) * k2, '#' + col)\n        else:\n            c.text(x, y, MARKS[j % len(MARKS)], '#' + col, (6 + j % 9) * k2)\n");
             File f = new File(Draw.dir(this), "photo" + System.currentTimeMillis() + ".py");
             write(f, sb.toString());
             Draw.refresh(this); open(f.getName());
@@ -618,43 +618,79 @@ public class Main extends Activity {
                 Draw.prefs(this).edit().putString("isapps", sb.toString()).apply(); Draw.refresh(this);
             }).show();
     }
+    boolean previewOpen;
+    void sw(String title, String key, boolean def, Runnable extra) {
+        Switch w = new Switch(this); w.setText(title); w.setTextColor(Color.WHITE); w.setChecked(Draw.prefs(this).getBoolean(key, def)); box.addView(w, -1, dp(50));
+        w.setOnCheckedChangeListener((v, on) -> { Draw.prefs(this).edit().putBoolean(key, on).apply(); if (extra != null) extra.run(); Draw.refresh(this); });
+    }
     void island() {
         screen(5, "Островок");
         SharedPreferences p = Draw.prefs(this);
-        LinearLayout main = box; box = card("Динамический островок");
-        Switch is = new Switch(this); is.setText("Показывать музыку сверху"); is.setTextColor(Color.WHITE);
-        is.setChecked(p.getBoolean("isl", false)); box.addView(is, -1, dp(52));
-        is.setOnCheckedChangeListener((v, on) -> { p.edit().putBoolean("isl", on).apply(); Draw.refresh(this); });
+        FrameLayout prev = new FrameLayout(this); prev.setBackground(shape(0xFF0A0612, 0xFF3A2757)); prev.setPadding(0, dp(14), 0, dp(14));
+        box.addView(prev, -1, dp(190));
+        tick = () -> {
+            IslandView.Data d = new IslandView.Data();
+            d.music = true; d.open = previewOpen; d.playing = true; d.title = "Название трека"; d.artist = "Исполнитель"; d.progress = .4f;
+            d.battery = p.getBoolean("ishp", false) ? 80 : -1; d.apps = p.getInt("ismode", 0) != 0; d.toggle = () -> previewOpen = !previewOpen;
+            for (String pkg : p.getString("isapps", "").split(",")) if (!pkg.isEmpty()) d.pkgs.add(pkg);
+            prev.removeAllViews();
+            prev.addView(IslandView.build(this, d), new FrameLayout.LayoutParams(IslandView.width(this, previewOpen), -2, Gravity.CENTER_HORIZONTAL | Gravity.TOP));
+            if (page == 5 && prev.isAttachedToWindow()) h.postDelayed(tick, 600);
+        };
+        h.post(tick);
+        label(box, "Нажми на островок в предпросмотре, чтобы раскрыть его.", 13);
+        LinearLayout main = box; box = card("Включение");
+        sw("Показывать островок", "isl", false, null);
+        sw("Прятать в горизонтальном режиме (игры)", "ishide", true, null);
         button(box, "1. Разрешить поверх приложений", false, () -> startActivity(new Intent(
             android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))));
         button(box, "2. Доступ к уведомлениям (для музыки)", false, () -> startActivity(new Intent(
             android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
-        Switch ls = new Switch(this); ls.setText("Прятать в горизонтальном режиме (игры)"); ls.setTextColor(Color.WHITE);
-        ls.setChecked(p.getBoolean("ishide", true)); box.addView(ls, -1, dp(52));
-        ls.setOnCheckedChangeListener((v, on) -> { p.edit().putBoolean("ishide", on).apply(); Draw.refresh(this); });
-        slider(box, "Отступ сверху", "isy", 0, 600, 4);
-        button(box, "Режим макета: двигать островок", false, () -> {
-            if (Island.live == null) { toast("Сначала дай доступ к уведомлениям"); return; }
-            Island.live.startEdit();
-            startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        label(box, "Что показывать", 14); options("ismode", "Музыка", "Приложения", "Оба");
+        button(box, "Выбрать приложения (до 5)", false, this::chooseApps);
+        box = main; box = card("Кнопки и содержимое");
+        String[] ids = {"back", "prev", "play", "next", "fwd", "open"}, names = {"Назад на 10 с", "Предыдущий трек", "Пауза / пуск", "Следующий трек", "Вперёд на 10 с", "Открыть плеер"};
+        java.util.List<String> on = new java.util.ArrayList<>(java.util.Arrays.asList(p.getString("isbtns", "prev,play,next").split(",")));
+        for (int i = 0; i < ids.length; i++) {
+            String id = ids[i];
+            Switch w = new Switch(this); w.setText(names[i]); w.setTextColor(Color.WHITE); w.setChecked(on.contains(id)); box.addView(w, -1, dp(46));
+            w.setOnCheckedChangeListener((v, c) -> {
+                if (c) { if (!on.contains(id)) on.add(id); } else on.remove(id);
+                StringBuilder sb = new StringBuilder();
+                for (String k : ids) if (on.contains(k)) sb.append(k).append(',');
+                p.edit().putString("isbtns", sb.length() == 0 ? "play" : sb.toString()).apply();
+            });
+        }
+        slider(box, "Размер кнопок", "isbs", 16, 44, 26);
+        sw("Полоса песни (можно перематывать)", "isprog", true, null);
+        sw("Заряд наушников", "ishp", false, () -> {
+            if (Build.VERSION.SDK_INT >= 31 && checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                requestPermissions(new String[] {android.Manifest.permission.BLUETOOTH_CONNECT}, 1);
         });
-        button(box, "Показать пример", true, () -> { if (Island.live != null) Island.live.demo(); else toast("Сначала дай доступ к уведомлениям"); });
-        box = main; box = card("Вид островка");
+        label(box, "Обложка", 14); options("isart", "Показать", "Скрыть");
+        box = main; box = card("Фон и вид");
+        button(box, "Свой фон из фото", false, () -> pick(7));
+        button(box, "Убрать фото", false, () -> { new File(getFilesDir(), "islandbg").delete(); IslandView.photo = null; Draw.refresh(this); });
         label(box, "Цвет фона", 14);
         choices("isbg", new String[] {"Чёрный", "Белый", "Красный", "Синий", "Свой"}, new String[] {"#000000", "#ffffff", "#8b0000", "#1f3fff", null});
-        label(box, "Цвет текста", 14);
+        label(box, "Цвет текста и кнопок", 14);
         choices("istx", new String[] {"Белый", "Чёрный", "Красный", "Зелёный", "Свой"}, new String[] {"#ffffff", "#000000", "#ff2030", "#33ff88", null});
         label(box, "Рамка", 14);
         choices("isbd", new String[] {"Тонкая", "Нет", "Белая", "Красная", "Свой"}, new String[] {"#55ffffff", "#00000000", "#ffffff", "#ff2030", null});
-        label(box, "Положение", 14); options("ispos", "Сверху", "Снизу");
-        label(box, "Обложка", 14); options("isart", "Показать", "Скрыть");
-        label(box, "Что показывать", 14); options("ismode", "Музыка", "Приложения", "Оба");
-        button(box, "Выбрать приложения (до 5)", false, this::chooseApps);
         slider(box, "Размер, %", "isscale", 70, 150, 100);
         slider(box, "Ширина", "isw", 100, 260, 180);
         slider(box, "Скругление", "isr", 6, 30, 26);
         slider(box, "Прозрачность, %", "isa", 20, 100, 100);
+        box = main; box = card("Положение");
+        label(box, "Сверху или снизу", 14); options("ispos", "Сверху", "Снизу");
+        slider(box, "Отступ", "isy", 0, 600, 4);
         slider(box, "Сдвиг влево / вправо", "isx", -400, 400, 0);
+        button(box, "Режим макета: двигать островок", true, () -> {
+            if (Island.live == null) { toast("Сначала дай доступ к уведомлениям"); return; }
+            Island.live.startEdit();
+            startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        });
+        button(box, "Показать пример на экране", false, () -> { if (Island.live != null) Island.live.demo(); else toast("Сначала дай доступ к уведомлениям"); });
         box = main;
     }
     void settings() {
@@ -669,7 +705,7 @@ public class Main extends Activity {
         });
         box = main;
     }
-    void pick(int code) { startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType(code == 5 ? "video/*" : code == 2 || code == 4 || code == 6 ? "image/*" : "*/*"), code); }
+    void pick(int code) { startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType(code == 5 ? "video/*" : code == 2 || code == 4 || code == 6 || code == 7 ? "image/*" : "*/*"), code); }
     @Override protected void onActivityResult(int code, int res, Intent d) {
         if (res != RESULT_OK || d == null) return;
         Uri u = d.getData();
@@ -677,11 +713,11 @@ public class Main extends Activity {
             in.mark(4);
             boolean gif = in.read() == 'G' && in.read() == 'I' && in.read() == 'F';
             in.reset();
-            File f = code > 1 ? new File(getFilesDir(), code == 2 ? "photo" : code == 3 ? "font.ttf" : code == 5 ? "wallpaper.mp4" : code == 6 ? "symphoto" : "clockphoto")
+            File f = code > 1 ? new File(getFilesDir(), code == 2 ? "photo" : code == 3 ? "font.ttf" : code == 5 ? "wallpaper.mp4" : code == 6 ? "symphoto" : code == 7 ? "islandbg" : "clockphoto")
                 : new File(Draw.dir(this), "import" + System.currentTimeMillis() + (gif ? ".gif" : ".py"));
             Files.copy(in, f.toPath(), StandardCopyOption.REPLACE_EXISTING); toast("Добавлено");
         } catch (Exception e) { toast(e.toString()); }
-        Draw.refresh(this); if (code == 5) wallpapers(); else if (code == 6) symbols(); else if (code > 2) clock(); else home();
+        Draw.refresh(this); if (code == 5) wallpapers(); else if (code == 6) symbols(); else if (code == 7) island(); else if (code > 2) clock(); else home();
     }
     @Override public void onBackPressed() { if (page != 0) home(); else super.onBackPressed(); }
     @Override protected void onDestroy() { h.removeCallbacksAndMessages(null); work.shutdownNow(); super.onDestroy(); }

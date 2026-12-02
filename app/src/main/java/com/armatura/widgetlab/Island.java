@@ -1,15 +1,14 @@
 package com.armatura.widgetlab;
+import android.app.PendingIntent;
+import android.bluetooth.*;
 import android.content.*;
-import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.*;
-import android.graphics.drawable.GradientDrawable;
 import android.media.MediaMetadata;
 import android.media.session.*;
 import android.media.session.MediaController;
 import android.os.*;
 import android.service.notification.NotificationListenerService;
-import android.text.TextUtils;
 import android.view.*;
 import android.widget.*;
 import java.util.List;
@@ -17,26 +16,56 @@ import java.util.List;
 public class Island extends NotificationListenerService {
     static Island live;
     final Handler h = new Handler(Looper.getMainLooper());
-    MediaSessionManager sessions; MediaController player; LinearLayout view; boolean open; long demoUntil; boolean edit; View pill;
+    MediaSessionManager sessions; MediaController player; IslandView.Root view; View pill;
+    boolean open, edit; long demoUntil; int hp = -1;
     final MediaController.Callback changes = new MediaController.Callback() {
         @Override public void onPlaybackStateChanged(PlaybackState s) { update(); }
         @Override public void onMetadataChanged(MediaMetadata m) { update(); }
         @Override public void onSessionDestroyed() { choose(sessions.getActiveSessions(me())); }
     };
     final MediaSessionManager.OnActiveSessionsChangedListener list = this::choose;
+    // заряд наушников приходит системным сообщением, если наушники его отправляют
+    final BroadcastReceiver bt = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            String a = String.valueOf(i.getAction());
+            if (a.endsWith("BATTERY_LEVEL_CHANGED")) { int l = i.getIntExtra("android.bluetooth.device.extra.BATTERY_LEVEL", -1); if (l >= 0) hp = l; }
+            else if (BluetoothDevice.ACTION_ACL_DISCONNECTED.equals(a)) hp = -1;
+            else poll();
+            update();
+        }
+    };
+    final Runnable ticker = new Runnable() { public void run() {
+        if (view != null && view.bar != null && player != null) view.bar.set(Math.max(0, progress()));
+        h.postDelayed(this, 1000);
+    } };
     ComponentName me() { return new ComponentName(this, Island.class); }
     @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); update(); }
     @Override public void onListenerConnected() {
         live = this;
         sessions = getSystemService(MediaSessionManager.class);
         sessions.addOnActiveSessionsChangedListener(list, me(), h);
+        IntentFilter f = new IntentFilter("android.bluetooth.device.action.BATTERY_LEVEL_CHANGED");
+        f.addAction(BluetoothDevice.ACTION_ACL_CONNECTED); f.addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(bt, f, Context.RECEIVER_EXPORTED); else registerReceiver(bt, f);
+        poll();
         choose(sessions.getActiveSessions(me()));
     }
     @Override public void onListenerDisconnected() {
         live = null;
+        try { unregisterReceiver(bt); } catch (Exception ignored) { }
         if (sessions != null) sessions.removeOnActiveSessionsChangedListener(list);
         if (player != null) player.unregisterCallback(changes);
         remove();
+    }
+    void poll() {
+        try {
+            int best = -1;
+            for (BluetoothDevice d : getSystemService(BluetoothManager.class).getAdapter().getBondedDevices()) {
+                int v = (Integer) d.getClass().getMethod("getBatteryLevel").invoke(d);
+                if (v >= 0 && v <= 100) best = Math.max(best, v);
+            }
+            if (best >= 0) hp = best;
+        } catch (Throwable ignored) { }
     }
     void choose(List<MediaController> all) {
         if (player != null) player.unregisterCallback(changes);
@@ -52,17 +81,28 @@ public class Island extends NotificationListenerService {
         PlaybackState s = c.getPlaybackState();
         return s != null && s.getState() == PlaybackState.STATE_PLAYING;
     }
-    float k() { return Draw.prefs(this).getInt("isscale", 100) / 100f; }
-    int dp(float v) { return (int) (v * getResources().getDisplayMetrics().density * k()); }
+    float progress() {
+        try {
+            MediaMetadata m = player.getMetadata(); PlaybackState st = player.getPlaybackState();
+            long dur = m == null ? 0 : m.getLong(MediaMetadata.METADATA_KEY_DURATION);
+            if (st == null || dur <= 0) return -1;
+            long pos = st.getPosition();
+            if (st.getState() == PlaybackState.STATE_PLAYING) pos += (long) ((SystemClock.elapsedRealtime() - st.getLastPositionUpdateTime()) * st.getPlaybackSpeed());
+            return Math.max(0, Math.min(1, pos / (float) dur));
+        } catch (Exception e) { return -1; }
+    }
+    void seekBy(long ms) {
+        try {
+            long dur = player.getMetadata().getLong(MediaMetadata.METADATA_KEY_DURATION);
+            player.getTransportControls().seekTo(Math.max(0, Math.min(dur, (long) (progress() * dur) + ms)));
+        } catch (Exception ignored) { }
+    }
     void remove() {
-        if (view != null) { getSystemService(WindowManager.class).removeView(view); view = null; }
+        h.removeCallbacks(ticker);
+        if (view != null) { try { getSystemService(WindowManager.class).removeView(view); } catch (Exception ignored) { } view = null; }
     }
-    TextView text(String s, int size, Runnable r) {
-        TextView t = new TextView(this); t.setText(s); t.setTextSize(size * k());
-        t.setTextColor(Color.parseColor(Draw.prefs(this).getString("istx", "#ffffff")));
-        t.setGravity(Gravity.CENTER); t.setSingleLine(); t.setEllipsize(TextUtils.TruncateAt.END);
-        t.setOnClickListener(v -> r.run()); return t;
-    }
+    void demo() { demoUntil = System.currentTimeMillis() + 4000; update(); h.postDelayed(this::update, 4100); }
+    void toggle() { open = !open; update(); }
     void startEdit() {
         edit = true;
         LinearLayout row = new LinearLayout(this); row.setBackgroundColor(0xEE1A1126); row.setPadding(24, 12, 24, 12);
@@ -82,8 +122,6 @@ public class Island extends NotificationListenerService {
         getSystemService(WindowManager.class).addView(pill, lp);
         update();
     }
-    void demo() { demoUntil = System.currentTimeMillis() + 4000; update(); h.postDelayed(this::update, 4100); }
-    void toggle() { open = !open; update(); }
     void update() {
         h.post(() -> {
             remove();
@@ -95,57 +133,40 @@ public class Island extends NotificationListenerService {
                     || !android.provider.Settings.canDrawOverlays(this)) return;
             if (s.getBoolean("ishide", true) && getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE) return;
             MediaMetadata m = music && player != null ? player.getMetadata() : null;
-            String title = m != null ? m.getString(MediaMetadata.METADATA_KEY_TITLE) : fake ? "Название трека" : apps ? "Приложения" : null;
-            String artist = m == null ? null : m.getString(MediaMetadata.METADATA_KEY_ARTIST);
-            Bitmap art = m == null ? null : m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
-            view = new LinearLayout(this) { @Override public boolean onInterceptTouchEvent(MotionEvent ev) { return edit; } }; view.setOrientation(LinearLayout.VERTICAL); view.setPadding(dp(10), dp(5), dp(10), dp(5));
-            GradientDrawable bg = new GradientDrawable();
-            int fill = Color.parseColor(s.getString("isbg", "#000000"));
-            bg.setColor(Color.argb(s.getInt("isa", 100) * 255 / 100, Color.red(fill), Color.green(fill), Color.blue(fill)));
-            bg.setCornerRadius(dp(s.getInt("isr", 26))); bg.setStroke(dp(1), Color.parseColor(s.getString("isbd", "#55ffffff")));
-            view.setBackground(bg);
-            LinearLayout top = new LinearLayout(this); top.setGravity(Gravity.CENTER_VERTICAL); view.addView(top, -1, dp(open ? 48 : 24));
-            if (s.getInt("isart", 0) == 0 && (music || fake)) {
-                ImageView img = new ImageView(this); img.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                if (art != null) img.setImageBitmap(art); else img.setImageResource(R.drawable.icon);
-                top.addView(img, dp(open ? 44 : 22), dp(open ? 44 : 22));
-            }
-            top.addView(text(title == null ? "Музыка" : open && artist != null ? title + " · " + artist : title, open ? 15 : 12, this::toggle),
-                new LinearLayout.LayoutParams(0, -1, 1));
-            top.addView(text(music ? "♫" : "⋯", 16, this::toggle), dp(24), -1);
-            if (open && (music || fake)) {
-                LinearLayout row = new LinearLayout(this); view.addView(row, -1, dp(46));
-                MediaController.TransportControls t = player == null ? null : player.getTransportControls();
-                row.addView(text("⏮", 22, () -> { if (t != null) t.skipToPrevious(); }), new LinearLayout.LayoutParams(0, -1, 1));
-                row.addView(text(on ? "⏸" : "▶", 22, () -> { if (t != null) { if (on) t.pause(); else t.play(); } }), new LinearLayout.LayoutParams(0, -1, 1));
-                row.addView(text("⏭", 22, () -> { if (t != null) t.skipToNext(); }), new LinearLayout.LayoutParams(0, -1, 1));
-            }
-            if (open && apps) {
-                LinearLayout row = new LinearLayout(this); row.setGravity(Gravity.CENTER); view.addView(row, -1, dp(52));
-                PackageManager pm = getPackageManager();
-                for (String pkg : s.getString("isapps", "").split(",")) {
-                    if (pkg.isEmpty()) continue;
-                    try {
-                        ImageView ic = new ImageView(this); ic.setImageDrawable(pm.getApplicationIcon(pkg));
-                        ic.setOnClickListener(v -> {
-                            Intent go = pm.getLaunchIntentForPackage(pkg);
-                            if (go != null) { open = false; startActivity(go.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); update(); }
-                        });
-                        row.addView(ic, new LinearLayout.LayoutParams(dp(42), dp(42)));
-                    } catch (Exception ignored) { }
-                }
-            }
-            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(dp(s.getInt("isw", 180) + (open ? 140 : 0)), -2,
+            IslandView.Data d = new IslandView.Data();
+            d.music = music || fake; d.apps = apps; d.open = open; d.playing = on || fake && player == null;
+            d.battery = s.getBoolean("ishp", false) ? hp : -1;
+            d.title = m != null ? m.getString(MediaMetadata.METADATA_KEY_TITLE) : fake ? "Название трека" : apps ? "Приложения" : null;
+            d.artist = m == null ? (fake ? "Исполнитель" : null) : m.getString(MediaMetadata.METADATA_KEY_ARTIST);
+            d.art = m == null ? null : m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
+            d.progress = music && player != null ? progress() : fake ? .4f : -1;
+            MediaController.TransportControls t = player == null ? null : player.getTransportControls();
+            long dur = m == null ? 0 : m.getLong(MediaMetadata.METADATA_KEY_DURATION);
+            d.toggle = this::toggle;
+            d.prev = () -> { if (t != null) t.skipToPrevious(); };
+            d.next = () -> { if (t != null) t.skipToNext(); };
+            d.play = () -> { if (t != null) { if (on) t.pause(); else t.play(); } };
+            d.back = () -> seekBy(-10000); d.fwd = () -> seekBy(10000);
+            d.seek = f -> { if (t != null && dur > 0) t.seekTo((long) (f * dur)); };
+            d.openApp = () -> { try { PendingIntent pi = player.getSessionActivity(); if (pi != null) pi.send(); } catch (Exception ignored) { } };
+            for (String pkg : s.getString("isapps", "").split(",")) if (!pkg.isEmpty()) d.pkgs.add(pkg);
+            d.launch = pkg -> {
+                Intent go = getPackageManager().getLaunchIntentForPackage(pkg);
+                if (go != null) { open = false; startActivity(go.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); update(); }
+            };
+            view = IslandView.build(this, d); view.block = edit;
+            float dn = getResources().getDisplayMetrics().density;
+            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(IslandView.width(this, open), -2,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT);
             lp.gravity = (s.getInt("ispos", 0) == 0 ? Gravity.TOP : Gravity.BOTTOM) | Gravity.CENTER_HORIZONTAL;
-            lp.y = (int) (s.getInt("isy", 4) * getResources().getDisplayMetrics().density); lp.x = (int) (s.getInt("isx", 0) * getResources().getDisplayMetrics().density);
+            lp.y = (int) (s.getInt("isy", 4) * dn); lp.x = (int) (s.getInt("isx", 0) * dn);
             if (edit) {
-                float dn = getResources().getDisplayMetrics().density; int sign = s.getInt("ispos", 0) == 0 ? 1 : -1; float[] d = new float[2];
+                int sign = s.getInt("ispos", 0) == 0 ? 1 : -1; float[] o = new float[2];
                 view.setOnTouchListener((vw, ev) -> {
-                    if (ev.getAction() == MotionEvent.ACTION_DOWN) { d[0] = ev.getRawX() - lp.x; d[1] = ev.getRawY() - sign * lp.y; }
+                    if (ev.getAction() == MotionEvent.ACTION_DOWN) { o[0] = ev.getRawX() - lp.x; o[1] = ev.getRawY() - sign * lp.y; }
                     else if (ev.getAction() == MotionEvent.ACTION_MOVE) {
-                        lp.x = (int) (ev.getRawX() - d[0]); lp.y = (int) (sign * (ev.getRawY() - d[1]));
+                        lp.x = (int) (ev.getRawX() - o[0]); lp.y = (int) (sign * (ev.getRawY() - o[1]));
                         getSystemService(WindowManager.class).updateViewLayout(view, lp);
                     } else if (ev.getAction() == MotionEvent.ACTION_UP) {
                         s.edit().putInt("isx", Math.round(lp.x / dn)).putInt("isy", Math.max(0, Math.round(lp.y / dn))).apply();
@@ -154,6 +175,7 @@ public class Island extends NotificationListenerService {
                 });
             }
             getSystemService(WindowManager.class).addView(view, lp);
+            if (open && d.music && on && s.getBoolean("isprog", true)) h.postDelayed(ticker, 1000);
         });
     }
 }
