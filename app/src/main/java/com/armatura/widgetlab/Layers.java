@@ -186,7 +186,7 @@ public class Layers extends AccessibilityService {
         int flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
             | (edit ? 0 : WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(w, ht, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, flags, PixelFormat.TRANSLUCENT);
-        lp.gravity = Gravity.TOP | Gravity.START;
+        lp.gravity = Gravity.TOP | Gravity.START; lp.preferredRefreshRate = 120f;
         lp.x = m.widthPixels * gi(s, "ly" + i + "x", 50) / 100 - w / 2; lp.y = m.heightPixels * gi(s, "ly" + i + "y", 20) / 100 - ht / 2;
         ImageView v = new ImageView(this); views[i] = v;
         if (edit) {

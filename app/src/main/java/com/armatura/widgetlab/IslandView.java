@@ -12,8 +12,40 @@ import java.util.function.Consumer;
 // рисует островок: им пользуются и сам островок, и предпросмотр в приложении
 class IslandView {
     static class Data {
-        String title, artist; Bitmap art; boolean music, apps, playing, open, fake, note, noteFull; float progress = -1; int battery = -1;
+        String title, artist; Bitmap art; boolean music, apps, playing, open, fake, note, noteFull;
+        List<Msg> list; Runnable clear, close, longPress; Consumer<Msg> openMsg; float progress = -1; int battery = -1;
         Runnable toggle, prev, play, next, back, fwd, openApp; Consumer<Float> seek; List<String> pkgs = new ArrayList<>(); Consumer<String> launch;
+    }
+    static class Msg { String key = "", pkg, app = "", title = "", text = ""; Bitmap icon; android.app.PendingIntent intent; }
+    static TextView txt(Context c, String s, float sp, int color, float den, boolean bold) {
+        TextView t = new TextView(c); t.setText(s); t.setTextColor(color); t.setTextSize(sp * den / c.getResources().getDisplayMetrics().density);
+        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD); return t;
+    }
+    // список последних сообщений: откуда пришло, от кого и текст
+    static void list(Context c, Root v, Data d, float den, int tx) {
+        LinearLayout head = new LinearLayout(c); head.setGravity(Gravity.CENTER_VERTICAL);
+        head.addView(txt(c, "Сообщения · " + d.list.size(), 15, tx, den, true), new LinearLayout.LayoutParams(0, -2, 1));
+        TextView clr = txt(c, "Очистить", 12, tx, den, false); clr.setPadding(dp(den, 10), dp(den, 6), dp(den, 10), dp(den, 6));
+        clr.setOnClickListener(x -> { if (d.clear != null) d.clear.run(); });
+        TextView cl = txt(c, "✕", 16, tx, den, false); cl.setPadding(dp(den, 10), dp(den, 6), dp(den, 6), dp(den, 6));
+        cl.setOnClickListener(x -> { if (d.close != null) d.close.run(); });
+        head.addView(clr); head.addView(cl);
+        v.addView(head, -1, dp(den, 40));
+        ScrollView sv = new ScrollView(c); LinearLayout col = new LinearLayout(c); col.setOrientation(LinearLayout.VERTICAL); sv.addView(col);
+        for (Msg m : d.list) {
+            LinearLayout row = new LinearLayout(c); row.setPadding(0, dp(den, 6), 0, dp(den, 6));
+            ImageView ic = new ImageView(c); if (m.icon != null) ic.setImageBitmap(m.icon); else ic.setImageResource(R.drawable.icon);
+            row.addView(ic, new LinearLayout.LayoutParams(dp(den, 38), dp(den, 38)));
+            LinearLayout tc = new LinearLayout(c); tc.setOrientation(LinearLayout.VERTICAL); tc.setPadding(dp(den, 10), 0, 0, 0);
+            TextView a = txt(c, m.app + (m.title.isEmpty() ? "" : " · " + m.title), 12, tx & 0xCCFFFFFF | 0xCC000000, den, true); a.setSingleLine();
+            a.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            TextView b = txt(c, m.text, 14, tx, den, false); b.setMaxLines(3); b.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            tc.addView(a); tc.addView(b); row.addView(tc, new LinearLayout.LayoutParams(0, -2, 1));
+            row.setOnClickListener(x -> { if (d.openMsg != null) d.openMsg.accept(m); });
+            col.addView(row);
+        }
+        if (d.list.isEmpty()) col.addView(txt(c, "Нет сообщений", 14, tx, den, false));
+        v.addView(sv, -1, Math.min(dp(den, 340), dp(den, 64) * Math.max(1, d.list.size())));
     }
     static class Root extends LinearLayout {
         boolean block; Bar bar;
@@ -105,6 +137,7 @@ class IslandView {
         v.setBackground(bg); v.setClipToOutline(true);
         v.setOutlineProvider(new ViewOutlineProvider() { @Override public void getOutline(View x, Outline o) { o.setRoundRect(0, 0, x.getWidth(), x.getHeight(), rad); } });
         GradientDrawable st = new GradientDrawable(); st.setColor(0); st.setCornerRadius(rad); st.setStroke(dp(den, 1), Color.parseColor(s.getString("isbd", "#55ffffff"))); v.setForeground(st);
+        if (d.list != null) { list(c, v, d, den, tx); return v; }
         LinearLayout top = new LinearLayout(c); top.setGravity(Gravity.CENTER_VERTICAL); v.addView(top, -1, d.noteFull ? -2 : dp(den, d.open ? 48 : 24));
         if (s.getInt("isart", 0) == 0 && (d.music || d.note)) {
             ImageView img = new ImageView(c); img.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -114,6 +147,7 @@ class IslandView {
         TextView t = new TextView(c); t.setText(d.note ? d.title + "\n" + d.artist : d.title == null ? "Музыка" : d.open && d.artist != null ? d.title + " · " + d.artist : d.title);
         t.setTextColor(tx); t.setTextSize((d.open ? 15 : 12) * den / c.getResources().getDisplayMetrics().density); if (d.note) t.setMaxLines(d.noteFull ? 8 : 2); else t.setSingleLine(); t.setEllipsize(android.text.TextUtils.TruncateAt.END);
         t.setGravity(Gravity.CENTER); t.setOnClickListener(x -> { if (d.toggle != null) d.toggle.run(); });
+        t.setOnLongClickListener(x -> { if (d.longPress != null) d.longPress.run(); return true; });
         top.addView(t, new LinearLayout.LayoutParams(0, -1, 1));
         if (d.battery >= 0) {
             top.addView(new Ic(c, 7, tx), dp(den, 14), dp(den, 14));

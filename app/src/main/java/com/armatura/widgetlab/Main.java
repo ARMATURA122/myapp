@@ -35,7 +35,13 @@ public class Main extends Activity {
                 if (n.endsWith(".py") && !f.exists()) try (InputStream in = getAssets().open("widgets/" + n)) { Files.copy(in, f.toPath()); }
             }
         } catch (Exception e) { toast(e.toString()); }
-        WindowManager.LayoutParams wl = getWindow().getAttributes(); wl.preferredRefreshRate = 120f; getWindow().setAttributes(wl);
+        WindowManager.LayoutParams wl = getWindow().getAttributes(); wl.preferredRefreshRate = 120f;
+        try {
+            Display disp = getWindowManager().getDefaultDisplay(); Display.Mode cur = disp.getMode(), best = cur;
+            for (Display.Mode md : disp.getSupportedModes())
+                if (md.getPhysicalWidth() == cur.getPhysicalWidth() && md.getPhysicalHeight() == cur.getPhysicalHeight() && md.getRefreshRate() > best.getRefreshRate()) best = md;
+            wl.preferredDisplayModeId = best.getModeId();
+        } catch (Exception ignored) { } getWindow().setAttributes(wl);
         Draw.refresh(this);
         if (getIntent().getBooleanExtra("clock", false)) clock(); else if (getIntent().getBooleanExtra("phone", false)) phone(); else home();
     }
@@ -458,7 +464,7 @@ public class Main extends Activity {
             .setPositiveButton("Удалить", (d, w) -> { f.delete(); home(); }).setNegativeButton("Отмена", null).show());
         tick = () -> work.execute(() -> {
             Bitmap bm = Draw.frame(this, n, SystemClock.elapsedRealtime() / 1000.0);
-            h.post(() -> { if (page == 1 && img.isAttachedToWindow()) { img.setImageBitmap(bm); h.postDelayed(tick, 33); } });
+            h.post(() -> { if (page == 1 && img.isAttachedToWindow()) { img.setImageBitmap(bm); h.postDelayed(tick, 16); } });
         });
         h.post(tick);
     }
@@ -669,6 +675,9 @@ public class Main extends Activity {
         FrameLayout prev2 = new FrameLayout(this); prev2.setBackground(shape(0xFF0A0612, 0xFF3A2757)); prev2.setPadding(0, dp(14), 0, dp(14));
         box.addView(prev2, -1, dp(190));
         Bitmap ico = BitmapFactory.decodeResource(getResources(), R.drawable.icon);
+        label(box, "Список сообщений: так он выглядит. Долгое нажатие на островок или нажатие на всплывшее сообщение открывает его.", 13);
+        FrameLayout prev3 = new FrameLayout(this); prev3.setBackground(shape(0xFF0A0612, 0xFF3A2757)); prev3.setPadding(0, dp(14), 0, dp(14));
+        box.addView(prev3, -1, dp(320));
         tick = () -> {
             IslandView.Data d = new IslandView.Data();
             d.music = true; d.open = previewOpen; d.playing = true; d.title = "Название трека"; d.artist = "Исполнитель"; d.progress = .4f;
@@ -678,6 +687,11 @@ public class Main extends Activity {
             n.note = true; n.open = true; n.noteFull = noteFullPreview; n.title = "Алекс"; n.art = ico;
             n.artist = "Привет! Го в игру вечером? Я уже в лобби, жду тебя. Если не зайдёшь, начну без тебя.";
             n.toggle = () -> noteFullPreview = !noteFullPreview;
+            IslandView.Data l = new IslandView.Data(); l.open = true; l.list = new java.util.ArrayList<>();
+            String[][] sm = {{"Telegram", "Дарья", "Ты где? Уже все собрались, ждём только тебя"}, {"Discord", "Игровой чат · Макс", "Заходим в катку через 5 минут, не опаздывай"}, {"monobank", "Покупка", "−249,00 ₴ · Сільпо · Баланс 4 120,50 ₴"}};
+            for (String[] r : sm) { IslandView.Msg m = new IslandView.Msg(); m.app = r[0]; m.title = r[1]; m.text = r[2]; m.icon = ico; l.list.add(m); }
+            prev3.removeAllViews();
+            prev3.addView(IslandView.build(this, l), new FrameLayout.LayoutParams(IslandView.width(this, true), -2, Gravity.CENTER_HORIZONTAL | Gravity.TOP));
             prev2.removeAllViews();
             prev2.addView(IslandView.build(this, n), new FrameLayout.LayoutParams(IslandView.width(this, true), -2, Gravity.CENTER_HORIZONTAL | Gravity.TOP));
             prev.removeAllViews();
@@ -745,6 +759,9 @@ public class Main extends Activity {
             if (Island.live == null) { toast("Сначала дай доступ к уведомлениям"); return; }
             Island.live.startEdit();
             startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        });
+        button(box, "Показать список сообщений на экране", false, () -> {
+            if (Island.live != null) Island.live.demoList(); else toast("Сначала дай доступ к уведомлениям");
         });
         button(box, "Показать сообщение в игре (поверни телефон)", false, () -> {
             if (Island.live != null) Island.live.demoNote(); else toast("Сначала дай доступ к уведомлениям");

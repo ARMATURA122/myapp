@@ -24,31 +24,52 @@ public class Island extends NotificationListenerService {
     final Handler h = new Handler(Looper.getMainLooper());
     MediaSessionManager sessions; MediaController player; IslandView.Root view; View pill;
     boolean open, edit; long demoUntil, noteUntil; int hp = -1;
-    String noteTitle, noteText; Bitmap noteIcon; PendingIntent noteIntent; boolean noteOpen;
-    // сообщения показываются в окошке островка, в том числе в режиме «Не беспокоить» и в играх
+    String noteTitle, noteText; Bitmap noteIcon; PendingIntent noteIntent; boolean noteOpen, listOpen; long listUntil, demoListUntil;
+    final java.util.ArrayList<IslandView.Msg> msgs = new java.util.ArrayList<>(), demoMsgs = new java.util.ArrayList<>();
+    IslandView.Msg msg(StatusBarNotification sbn) {
+        Notification n = sbn.getNotification(); IslandView.Msg m = new IslandView.Msg();
+        m.key = sbn.getKey(); m.pkg = sbn.getPackageName(); m.intent = n.contentIntent;
+        CharSequence t = n.extras.getCharSequence(Notification.EXTRA_TITLE), x = n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT);
+        if (x == null) x = n.extras.getCharSequence(Notification.EXTRA_TEXT);
+        m.title = t == null ? "" : t.toString(); m.text = x == null ? "" : x.toString();
+        try {
+            android.content.pm.PackageManager pm = getPackageManager();
+            m.app = pm.getApplicationLabel(pm.getApplicationInfo(m.pkg, 0)).toString();
+            Drawable dr = pm.getApplicationIcon(m.pkg);
+            m.icon = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888); dr.setBounds(0, 0, 96, 96); dr.draw(new Canvas(m.icon));
+        } catch (Exception e) { m.app = m.pkg; }
+        return m;
+    }
+    void openList() {
+        listOpen = true; listUntil = System.currentTimeMillis() + 25000; noteUntil = 0; update();
+        h.postDelayed(() -> { if (listOpen && System.currentTimeMillis() >= listUntil) { listOpen = false; update(); } }, 25100);
+    }
+    // сообщения: всплывающее окошко и список последних, в том числе в режиме «Не беспокоить» и в играх
     @Override public void onNotificationPosted(StatusBarNotification sbn) {
         SharedPreferences s = Draw.prefs(this);
         if (!s.getBoolean("isnotif", false) || sbn.getPackageName().equals(getPackageName())) return;
         Notification n = sbn.getNotification();
         if ((n.flags & (Notification.FLAG_ONGOING_EVENT | Notification.FLAG_GROUP_SUMMARY)) != 0) return;
         String cat = n.category == null ? "" : n.category;
-        if (cat.equals(Notification.CATEGORY_TRANSPORT) || cat.equals(Notification.CATEGORY_PROGRESS) || cat.equals(Notification.CATEGORY_SERVICE)
-                || cat.equals(Notification.CATEGORY_SYSTEM) || cat.equals(Notification.CATEGORY_STATUS)) return;
+        if (cat.equals(Notification.CATEGORY_TRANSPORT) || cat.equals(Notification.CATEGORY_PROGRESS) || cat.equals(Notification.CATEGORY_SERVICE)) return;
         String only = s.getString("isnotifapps", "");
         if (!only.isEmpty() && !("," + only).contains("," + sbn.getPackageName() + ",")) return;
+        IslandView.Msg m = msg(sbn);
+        if (m.title.isEmpty() && m.text.isEmpty()) return;
+        for (int i = msgs.size() - 1; i >= 0; i--) if (msgs.get(i).key.equals(m.key)) msgs.remove(i);
+        msgs.add(0, m); while (msgs.size() > 30) msgs.remove(msgs.size() - 1);
         if (s.getBoolean("isnotifdnd", true)) {
             boolean dnd = getSystemService(NotificationManager.class).getCurrentInterruptionFilter() > NotificationManager.INTERRUPTION_FILTER_ALL;
-            if (!dnd && !hiddenFor(Layers.fg)) return;
+            if (!dnd && !hiddenFor(Layers.fg)) { update(); return; }
         }
-        CharSequence t = n.extras.getCharSequence(Notification.EXTRA_TITLE), x = n.extras.getCharSequence(Notification.EXTRA_TEXT);
-        if (t == null && x == null) return;
-        try {
-            Drawable dr = getPackageManager().getApplicationIcon(sbn.getPackageName());
-            noteIcon = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888); dr.setBounds(0, 0, 96, 96); dr.draw(new Canvas(noteIcon));
-        } catch (Exception e) { noteIcon = null; }
-        noteTitle = String.valueOf(t == null ? "" : t); noteText = String.valueOf(x == null ? "" : x); noteIntent = n.contentIntent; noteOpen = false;
+        noteTitle = m.app + (m.title.isEmpty() ? "" : " · " + m.title); noteText = m.text; noteIcon = m.icon; noteIntent = m.intent; noteOpen = false;
         long ms = s.getInt("isnotifsec", 5) * 1000L; noteUntil = System.currentTimeMillis() + ms;
         update(); h.postDelayed(this::update, ms + 200);
+    }
+    @Override public void onNotificationRemoved(StatusBarNotification sbn) {
+        boolean changed = false;
+        for (int i = msgs.size() - 1; i >= 0; i--) if (msgs.get(i).key.equals(sbn.getKey())) { msgs.remove(i); changed = true; }
+        if (changed) update();
     }
     final MediaController.Callback changes = new MediaController.Callback() {
         @Override public void onPlaybackStateChanged(PlaybackState s) { update(); }
@@ -150,6 +171,14 @@ public class Island extends NotificationListenerService {
         h.removeCallbacks(ticker);
         if (view != null) { try { getSystemService(WindowManager.class).removeView(view); } catch (Exception ignored) { } view = null; }
     }
+    void demoList() {
+        demoMsgs.clear();
+        Bitmap ic = BitmapFactory.decodeResource(getResources(), R.drawable.icon);
+        String[][] d = {{"Telegram", "Дарья", "Ты где? Уже все собрались, ждём только тебя"}, {"Discord", "Игровой чат · Макс", "Заходим в катку через 5 минут, не опаздывай"},
+            {"monobank", "Покупка", "−249,00 ₴ · Сільпо · Баланс 4 120,50 ₴"}};
+        for (String[] r : d) { IslandView.Msg m = new IslandView.Msg(); m.app = r[0]; m.title = r[1]; m.text = r[2]; m.icon = ic; demoMsgs.add(m); }
+        demoListUntil = System.currentTimeMillis() + 12000; update(); h.postDelayed(this::update, 12200);
+    }
     void demoNote() {
         noteTitle = "Алекс"; noteText = "Привет! Го в игру вечером? Я уже в лобби, жду тебя. Если не зайдёшь, начну без тебя.";
         noteIcon = BitmapFactory.decodeResource(getResources(), R.drawable.icon); noteIntent = null; noteOpen = false;
@@ -181,12 +210,13 @@ public class Island extends NotificationListenerService {
             remove();
             SharedPreferences s = Draw.prefs(this);
             boolean note = System.currentTimeMillis() < noteUntil;
+            boolean demoL = System.currentTimeMillis() < demoListUntil, listMode = demoL || listOpen && !msgs.isEmpty();
             boolean fake = edit || System.currentTimeMillis() < demoUntil, on = player != null && playing(player);
             int mode = s.getInt("ismode", 0);
             boolean music = mode != 1 && player != null && (on || open), apps = mode != 0;
-            if (live == null || !note && (!music && !apps && !fake || !fake && !s.getBoolean("isl", false))
+            if (live == null || !note && !listMode && (!music && !apps && !fake || !fake && !s.getBoolean("isl", false))
                     || !android.provider.Settings.canDrawOverlays(this)) return;
-            if (!fake && !note && (s.getBoolean("ishide", true) && landscape() || hiddenFor(Layers.fg))) return;
+            if (!fake && !note && !listMode && (s.getBoolean("ishide", true) && landscape() || hiddenFor(Layers.fg))) return;
             MediaMetadata m = music && player != null ? player.getMetadata() : null;
             IslandView.Data d = new IslandView.Data();
             d.music = music || fake; d.apps = apps; d.open = open; d.playing = on || fake && player == null;
@@ -209,23 +239,26 @@ public class Island extends NotificationListenerService {
                 Intent go = getPackageManager().getLaunchIntentForPackage(pkg);
                 if (go != null) { open = false; startActivity(go.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); update(); }
             };
-            if (note) {
+            if (note && !listMode) {
                 d.note = true; d.music = false; d.open = true; d.title = noteTitle; d.artist = noteText; d.art = noteIcon;
                 d.noteFull = noteOpen;
                 // первое нажатие раскрывает сообщение, чтобы его прочитать, второе открывает приложение
-                d.toggle = () -> {
-                    if (!noteOpen) { noteOpen = true; noteUntil = System.currentTimeMillis() + 10000; update(); h.postDelayed(this::update, 10200); return; }
-                    try { if (noteIntent != null) noteIntent.send(); } catch (Exception ignored) { }
-                    noteOpen = false; noteUntil = 0; update();
-                };
+                d.toggle = this::openList;
+            }
+            d.longPress = () -> { if (!msgs.isEmpty()) openList(); };
+            if (listMode) {
+                d.list = new java.util.ArrayList<>(demoL ? demoMsgs : msgs); d.open = true; d.music = false; d.apps = false;
+                d.clear = () -> { msgs.clear(); demoMsgs.clear(); demoListUntil = 0; listOpen = false; update(); };
+                d.close = () -> { demoListUntil = 0; listOpen = false; update(); };
+                d.openMsg = mm -> { try { if (mm.intent != null) mm.intent.send(); } catch (Exception ignored) { } listOpen = false; demoListUntil = 0; update(); };
             }
             view = IslandView.build(this, d); view.block = edit;
             float dn = getResources().getDisplayMetrics().density;
-            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(IslandView.width(this, open || note), -2,
+            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(IslandView.width(this, open || note || listMode), -2,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT);
             lp.gravity = (s.getInt("ispos", 0) == 0 ? Gravity.TOP : Gravity.BOTTOM) | Gravity.CENTER_HORIZONTAL;
-            lp.y = (int) (s.getInt(Draw.k(this, "isy"), s.getInt("isy", 4)) * dn); lp.x = (int) (s.getInt(Draw.k(this, "isx"), s.getInt("isx", 0)) * dn);
+            lp.preferredRefreshRate = 120f; lp.y = (int) (s.getInt(Draw.k(this, "isy"), s.getInt("isy", 4)) * dn); lp.x = (int) (s.getInt(Draw.k(this, "isx"), s.getInt("isx", 0)) * dn);
             if (edit) {
                 int sign = s.getInt("ispos", 0) == 0 ? 1 : -1; float[] o = new float[2];
                 view.setOnTouchListener((vw, ev) -> {
