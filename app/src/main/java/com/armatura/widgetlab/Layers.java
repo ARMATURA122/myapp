@@ -9,6 +9,8 @@ import android.os.*;
 import android.util.DisplayMetrics;
 import android.view.*;
 import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
+import java.util.List;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -20,9 +22,9 @@ public class Layers extends AccessibilityService {
     static final HashMap<String, int[]> ready = new HashMap<>();
     final Handler h = new Handler(Looper.getMainLooper());
     final ImageView[] views = new ImageView[3]; final String[] keys = new String[3]; final Runnable[] loops = new Runnable[3];
-    boolean home, bouncer, edit; int sel = -1; long demo; View pill;
+    boolean home, bouncer, edit; long lastCheck; Snow snow; int sel = -1; long demo; View pill;
     final BroadcastReceiver rx = new BroadcastReceiver() {
-        @Override public void onReceive(Context c, Intent i) { bouncer = false; eval(); }
+        @Override public void onReceive(Context c, Intent i) { bouncer = false; eval(); h.postDelayed(Layers.this::eval, 400); h.postDelayed(Layers.this::eval, 1500); }
     };
     // кадры анимации готовятся заранее и по одному, поэтому слой появляется сразу
     static synchronized Bitmap[] frames(Context c, String name) {
@@ -54,12 +56,21 @@ public class Layers extends AccessibilityService {
         if (e.getPackageName() == null) return;
         String p = e.getPackageName().toString();
         if (p.equals("com.android.systemui")) {
-            // на экране ввода пароля, PIN и графического ключа слои прячутся
-            String cn = String.valueOf(e.getClassName()).toLowerCase();
-            if (cn.contains("bouncer") || cn.contains("securitycontainer") || cn.contains("pinview") || cn.contains("passwordview")
-                    || cn.contains("patternview") || cn.contains("keyguardhost") || cn.contains("keypad")) {
-                if (!bouncer) { bouncer = true; eval(); }
+            // экран ввода пароля, PIN или ключа: слои и снег прячутся
+            long now = SystemClock.uptimeMillis();
+            if (now - lastCheck < 250) return;
+            lastCheck = now;
+            boolean b = String.valueOf(e.getClassName()).toLowerCase().contains("bouncer");
+            AccessibilityNodeInfo root = getRootInActiveWindow();
+            if (root != null) {
+                for (String id : new String[] {"keyguard_pin_view", "pinEntry", "passwordEntry", "lockPatternView", "keyguard_password_view",
+                        "keyguard_pattern_view", "bouncer_container", "keyguard_bouncer_container", "keyguard_security_container", "pin_pad"}) {
+                    List<AccessibilityNodeInfo> l = root.findAccessibilityNodeInfosByViewId("com.android.systemui:id/" + id);
+                    if (l != null && !l.isEmpty()) { b = true; break; }
+                }
+                root.recycle();
             }
+            if (b != bouncer) { bouncer = b; eval(); }
             return;
         }
         if (e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || p.contains("inputmethod") || p.contains("keyboard")) return;
@@ -76,6 +87,19 @@ public class Layers extends AccessibilityService {
                 boolean want = type > 0 && !off && (edit || System.currentTimeMillis() < demo
                     || locked && !bouncer && where != 1 || !locked && home && where != 0);
                 if (want) show(i, type); else hide(i);
+            }
+            int sw = s.getInt("snwhere", 2);
+            boolean wantSnow = s.getBoolean("snon", false) && !off && !edit && (locked && !bouncer && sw != 1 || !locked && home && sw != 0);
+            if (wantSnow && snow == null) {
+                snow = new Snow(this);
+                WindowManager.LayoutParams lp = new WindowManager.LayoutParams(-1, -1, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                    | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED, PixelFormat.TRANSLUCENT);
+                lp.preferredRefreshRate = 120f;
+                try { getSystemService(WindowManager.class).addView(snow, lp); } catch (Exception ex) { snow = null; }
+            } else if (!wantSnow && snow != null) {
+                try { getSystemService(WindowManager.class).removeView(snow); } catch (Exception ignored) { }
+                snow = null;
             }
         });
     }
@@ -124,7 +148,7 @@ public class Layers extends AccessibilityService {
         hide(i); keys[i] = key;
         DisplayMetrics m = getResources().getDisplayMetrics();
         int w = m.widthPixels * s.getInt("ly" + i + "s", 60) / 100, ht = type == 1 ? w / 2 : type == 2 ? w * 3 / 4 : w;
-        int flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+        int flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
             | (edit ? 0 : WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(w, ht, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, flags, PixelFormat.TRANSLUCENT);
         lp.gravity = Gravity.TOP | Gravity.START;
@@ -164,6 +188,7 @@ public class Layers extends AccessibilityService {
     @Override public void onInterrupt() { }
     @Override public void onDestroy() {
         for (int i = 0; i < 3; i++) hide(i);
+        if (snow != null) { try { getSystemService(WindowManager.class).removeView(snow); } catch (Exception ignored) { } snow = null; }
         live = null;
         try { unregisterReceiver(rx); } catch (Exception ignored) { }
         super.onDestroy();

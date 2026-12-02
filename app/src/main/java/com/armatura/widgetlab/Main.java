@@ -28,7 +28,7 @@ public class Main extends Activity {
             if (prev != null) prev.uncaughtException(t, e);
         });
         id = getIntent().getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0);
-        getWindow().setStatusBarColor(Color.BLACK); getWindow().setNavigationBarColor(Color.BLACK);
+        getWindow().setStatusBarColor(0xFF0D0714); getWindow().setNavigationBarColor(0xFF0D0714);
         try {
             for (String n : getAssets().list("widgets")) {
                 File f = new File(Draw.dir(this), n);
@@ -47,7 +47,7 @@ public class Main extends Activity {
     void screen(int p, String title) {
         if (p == 1 && false) return;
         page = p; h.removeCallbacksAndMessages(null);
-        LinearLayout root = new LinearLayout(this); root.setOrientation(1); root.setBackgroundColor(Color.BLACK);
+        LinearLayout root = new LinearLayout(this); root.setOrientation(1); root.setBackgroundColor(0xFF0D0714);
         LinearLayout top = row(root); top.setGravity(Gravity.CENTER_VERTICAL); top.setPadding(dp(18), dp(16), dp(18), dp(8));
         ImageView logo = new ImageView(this); logo.setImageResource(R.drawable.icon); top.addView(logo, dp(44), dp(44));
         label(top, title, 24).setPadding(dp(12), 0, 0, 0);
@@ -55,9 +55,9 @@ public class Main extends Activity {
         ScrollView sv = new ScrollView(this); sv.addView(box); root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
         HorizontalScrollView hs = new HorizontalScrollView(this); hs.setHorizontalScrollBarEnabled(false); root.addView(hs, -1, -2);
         LinearLayout nav = new LinearLayout(this); nav.setPadding(dp(8), dp(4), dp(8), dp(6)); hs.addView(nav);
-        String[] tn = {"Виджеты", "Символы", "Часы", "Отпечаток", "Островок", "Обои", "Слои", "Экран блок.", "Телефон", "Настройки"};
-        int[] tp = {0, 10, 4, 3, 5, 6, 9, 8, 7, 2};
-        Runnable[] ta = {this::home, this::symbols, this::clock, this::finger, this::island, this::wallpapers, this::layers, this::lock, this::phone, this::settings};
+        String[] tn = {"Виджеты", "Символы", "Часы", "Отпечаток", "Островок", "Обои", "Слои", "Снег", "Экран блок.", "Телефон", "Настройки"};
+        int[] tp = {0, 10, 4, 3, 5, 6, 9, 11, 8, 7, 2};
+        Runnable[] ta = {this::home, this::symbols, this::clock, this::finger, this::island, this::wallpapers, this::layers, this::snow, this::lock, this::phone, this::settings};
         for (int i = 0; i < tn.length; i++) {
             TextView t = button(nav, tn[i], p == tp[i] || p == 1 && i == 0, ta[i]);
             t.setTextSize(13); t.setLayoutParams(new LinearLayout.LayoutParams(dp(104), dp(48)));
@@ -66,7 +66,7 @@ public class Main extends Activity {
     }
     LinearLayout card(String title) {
         LinearLayout c = new LinearLayout(this); c.setOrientation(1); c.setPadding(dp(12), dp(4), dp(12), dp(10));
-        c.setBackground(shape(0xFF0E0E11, 0x33FFFFFF));
+        c.setBackground(shape(0xFF1A1126, 0xFF3A2757));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.setMargins(0, dp(8), 0, 0);
         box.addView(c, lp); label(c, title, 17); return c;
     }
@@ -88,14 +88,14 @@ public class Main extends Activity {
     }
     TextView button(LinearLayout to, String s, boolean main, Runnable r) {
         TextView b = new TextView(this); b.setText(s); b.setTextSize(16); b.setGravity(Gravity.CENTER);
-        b.setTextColor(main ? Color.BLACK : Color.WHITE);
-        b.setBackground(shape(main ? 0xFFEDEDF2 : 0xFF141416, 0x66FFFFFF));
+        b.setTextColor(Color.WHITE);
+        b.setBackground(shape(main ? 0xFF8B5CF6 : 0xFF1F1530, 0xFF3A2757));
         b.setOnClickListener(v -> r.run());
         LinearLayout.LayoutParams lp = to.getOrientation() == 0 ? new LinearLayout.LayoutParams(0, dp(52), 1) : new LinearLayout.LayoutParams(-1, dp(52));
         lp.setMargins(dp(4), dp(5), dp(4), dp(5)); to.addView(b, lp); return b;
     }
     EditText field(String text) {
-        EditText e = new EditText(this); e.setText(text); e.setTextColor(Color.WHITE); e.setBackground(shape(0xFF101012, 0x44FFFFFF));
+        EditText e = new EditText(this); e.setText(text); e.setTextColor(Color.WHITE); e.setBackground(shape(0xFF150E20, 0xFF3A2757));
         e.setPadding(dp(14), dp(12), dp(14), dp(12)); box.addView(e, -1, -2); return e;
     }
     void home() {
@@ -108,7 +108,7 @@ public class Main extends Activity {
             if (i % 2 == 0) r = row(box);
             String n = names[i];
             ImageView c = cards[i] = new ImageView(this);
-            c.setBackground(shape(0xFF0C0C0E, 0x88FFFFFF)); c.setPadding(dp(6), dp(6), dp(6), dp(6));
+            c.setBackground(shape(0xFF150E20, 0xFF5B3F8F)); c.setPadding(dp(6), dp(6), dp(6), dp(6));
             c.setContentDescription(n); c.setOnClickListener(v -> open(n));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(w - dp(10), w - dp(10));
             lp.setMargins(dp(5), dp(5), dp(5), dp(5)); r.addView(c, lp);
@@ -138,7 +138,7 @@ public class Main extends Activity {
             if (i % 3 == 0) r = row(box);
             String n = all[i];
             ImageView c = new ImageView(this); c.setPadding(dp(4), dp(4), dp(4), dp(4));
-            c.setBackground(shape(0xFF0C0C0E, n.equals(cur) ? 0xFFFF2030 : 0x55FFFFFF));
+            c.setBackground(shape(0xFF150E20, n.equals(cur) ? 0xFFC4B5FD : 0xFF3A2757));
             work.execute(() -> { Bitmap bm = Draw.thumbs.computeIfAbsent(n, k -> Draw.frame(this, k, 4.0)); h.post(() -> c.setImageBitmap(bm)); });
             c.setOnClickListener(v -> { Draw.prefs(this).edit().putString(key, n).apply(); Draw.refresh(this); rebuild.run(); });
             r.addView(c, dp(104), dp(104));
@@ -176,7 +176,8 @@ public class Main extends Activity {
         if (b != null) img.setImageBitmap(b);
         button(box, "Выбрать фото", true, () -> pick(6));
         box = main; box = card("Вид");
-        slider(box, "Плотность символов", "sycols", 20, 60, 36);
+        slider(box, "Плотность символов", "sycols", 20, 100, 55);
+        slider(box, "Частицы вокруг", "syp", 0, 500, 200);
         label(box, "Цвета", 14); options("sycol", "Цвета фото", "Один цвет (во вкладке виджета)");
         label(box, "Символы", 14); options("sychars", "Буквы из «Настроек»", "Знаки . : # @");
         label(box, "Анимация", 14); options("syanim", "Сборка из частиц", "Статично");
@@ -191,7 +192,7 @@ public class Main extends Activity {
             int cols = p.getInt("sycols", 36), rows = Math.max(1, (int) (cols * b.getHeight() / (float) b.getWidth() * 0.55f));
             Bitmap s = Bitmap.createScaledBitmap(b, cols, rows, true);
             boolean color = p.getInt("sycol", 0) == 0, word = p.getInt("sychars", 0) == 0, still = p.getInt("syanim", 0) == 1;
-            StringBuilder sb = new StringBuilder("import random\n\nLOOP = (0, 6)\nCOLS, ROWS = " + cols + ", " + rows + "\nS = 340 / max(COLS, ROWS * 1.8)\nCELLS = [\n");
+            StringBuilder sb = new StringBuilder("import math, random\n\nLOOP = (0, 6)\nCOLS, ROWS = " + cols + ", " + rows + "\nS = 340 / max(COLS, ROWS * 1.8)\nCELLS = [\n");
             int n = 0;
             for (int y = 0; y < rows; y++) for (int x = 0; x < cols; x++) {
                 int px = s.getPixel(x, y);
@@ -203,15 +204,36 @@ public class Main extends Activity {
                 sb.append("(").append(x).append(",").append(y).append(",'").append(col).append("',").append(v).append("),");
                 if (++n % 8 == 0) sb.append("\n");
             }
+            if (n == 0) { toast("Фото слишком тёмное"); return; }
             sb.append("]\nR = random.Random(3)\nSC = [(R.uniform(-1, 1), R.uniform(-1, 1)) for _ in CELLS]\nRAMP = ' .:-=+*#%@'\n\n");
             sb.append("def draw(c, t, o):\n    p = t % 6\n    k = ").append(still ? "1" : "min(1, p / 1.8, (6 - p) / 1.2)").append("\n    word = o['text'] + ' '\n");
             sb.append("    e = k * k * (3 - 2 * k)\n    for i, (x, y, col, v) in enumerate(CELLS):\n");
             sb.append("        px = 200 + (x - COLS / 2) * S + SC[i][0] * 200 * (1 - e)\n        py = 200 + (y - ROWS / 2) * S * 1.8 + SC[i][1] * 200 * (1 - e)\n");
             sb.append("        ch = ").append(word ? "word[i % len(word)]" : "RAMP[v]").append("\n        c.text(px, py, ch, '#' + col, S * 1.7)\n");
+            sb.append("    for j in range(" + p.getInt("syp", 200) + "):\n        a = j * 2.399 + t * .25 * (1 + j % 3)\n        r = 40 + (j * 37 % 170) + 12 * math.sin(t + j)\n        col = CELLS[j * 7 % len(CELLS)][2]\n        c.circle(200 + r * math.cos(a), 200 + r * math.sin(a), 1 + j % 3, '#' + col)\n");
             File f = new File(Draw.dir(this), "photo" + System.currentTimeMillis() + ".py");
             write(f, sb.toString());
             Draw.refresh(this); open(f.getName());
         } catch (Exception e) { toast("Не вышло: " + e); }
+    }
+    void snow() {
+        screen(11, "Снег");
+        SharedPreferences p = Draw.prefs(this);
+        Snow view = new Snow(this); view.setBackground(shape(0xFF0A0612, 0xFF3A2757)); box.addView(view, -1, dp(220));
+        LinearLayout main = box; box = card("Снег на экране");
+        Switch on = new Switch(this); on.setText("Включить снег"); on.setTextColor(Color.WHITE); on.setChecked(p.getBoolean("snon", false)); box.addView(on, -1, dp(52));
+        on.setOnCheckedChangeListener((v, c) -> { p.edit().putBoolean("snon", c).apply(); if (Layers.live != null) Layers.live.eval(); else toast("Включи службу во вкладке «Слои»"); });
+        label(box, "Где показывать", 14); options("snwhere", "Блокировка", "Главный", "Оба");
+        label(box, "Форма", 14); options("snshape", "Круги", "Снежинки", "Звёзды");
+        box = main; box = card("Настройка");
+        slider(box, "Количество", "snamount", 10, 400, 120);
+        slider(box, "Скорость, %", "snspeed", 20, 300, 100);
+        slider(box, "Размер", "snsize", 1, 12, 4);
+        slider(box, "Ветер", "snwind", -100, 100, 20);
+        slider(box, "Непрозрачность, %", "snopacity", 20, 100, 85);
+        label(box, "Цвет", 14);
+        choices("sncolor", new String[] {"Белый", "Голубой", "Розовый", "Золотой", "Своё"}, new String[] {"#ffffff", "#9fd8ff", "#ff9ad5", "#ffd966", null});
+        box = main;
     }
     void layers() {
         screen(9, "Слои экрана");
@@ -265,7 +287,7 @@ public class Main extends Activity {
     }
     void phone() {
         screen(7, "Телефон");
-        ImageView img = new ImageView(this); img.setBackground(shape(0xFF1B1B20, 0x55FFFFFF)); box.addView(img, -1, dp(250));
+        ImageView img = new ImageView(this); img.setBackground(shape(0xFF150E20, 0xFF3A2757)); box.addView(img, -1, dp(250));
         button(box, "Добавить виджет «о телефоне»", true, () -> {
             if (!AppWidgetManager.getInstance(this).requestPinAppWidget(new ComponentName(this, Info.class), null, null))
                 toast("Добавь «WidgetLab телефон» вручную");
@@ -400,12 +422,12 @@ public class Main extends Activity {
         h.post(tick);
     }
     void mark(TextView b, boolean on) {
-        b.setTextColor(on ? Color.BLACK : Color.WHITE);
-        b.setBackground(shape(on ? 0xFFEDEDF2 : 0xFF141416, on ? 0xFFFF2030 : 0x66FFFFFF));
+        b.setTextColor(Color.WHITE);
+        b.setBackground(shape(on ? 0xFF8B5CF6 : 0xFF1F1530, on ? 0xFFC4B5FD : 0xFF3A2757));
     }
     // подсвечивает выбранный вариант; незнакомое значение означает «Свой»
     void marks(TextView[] b, String key, String[] values) {
-        String def = key.equals("ifc1") ? "#2f7bff" : key.equals("iftx") ? "#ffffff" : key.equals("ifbg") ? "#000000" : key.equals("isbg") ? "#000000" : key.equals("istx") ? "#ffffff" : key.equals("isbd") ? "#55ffffff" : key.equals("ckc1") ? "#ffffff" : key.equals("ckc2") ? "#ff2030" : key.equals("ckbg") ? "#00000000" : !key.startsWith("bk") ? "" : key.endsWith(".gif") ? "#00000000" : "#05070b";
+        String def = key.equals("sncolor") ? "#ffffff" : key.equals("ifc1") ? "#2f7bff" : key.equals("iftx") ? "#ffffff" : key.equals("ifbg") ? "#000000" : key.equals("isbg") ? "#000000" : key.equals("istx") ? "#ffffff" : key.equals("isbd") ? "#55ffffff" : key.equals("ckc1") ? "#ffffff" : key.equals("ckc2") ? "#ff2030" : key.equals("ckbg") ? "#00000000" : !key.startsWith("bk") ? "" : key.endsWith(".gif") ? "#00000000" : "#05070b";
         String cur = Draw.prefs(this).getString(key, def);
         int sel = values.length - 1;
         for (int i = 0; i < values.length; i++) if (cur.equalsIgnoreCase(values[i])) sel = i;
@@ -419,15 +441,56 @@ public class Main extends Activity {
             String val = values[i];
             TextView b = all[i] = button(r, names[i], false, () -> {
                 if (val != null) { save(key, val); marks(all, key, values); return; }
-                EditText e = new EditText(this); e.setHint("#00ff88");
-                new AlertDialog.Builder(this).setTitle("Цвет").setView(e).setPositiveButton("OK", (d, w) -> {
-                    String s = e.getText().toString().trim();
-                    try { Color.parseColor(s); save(key, s); marks(all, key, values); } catch (Exception x) { toast("Нужен формат #rrggbb"); }
-                }).show();
+                int init = Color.WHITE;
+                try { init = Color.parseColor(Draw.prefs(this).getString(key, "#ffffff")); } catch (Exception ignored) { }
+                pickColor(init, hex -> { save(key, hex); marks(all, key, values); });
             });
             b.setLayoutParams(new LinearLayout.LayoutParams(dp(120), dp(48)));
         }
         marks(all, key, values);
+    }
+    String hex(int c) { return Color.alpha(c) == 255 ? String.format("#%06x", c & 0xFFFFFF) : String.format("#%08x", c); }
+    // палитра: оттенок, насыщенность, яркость, прозрачность и готовые цвета
+    void pickColor(int initial, java.util.function.Consumer<String> done) {
+        LinearLayout lay = new LinearLayout(this); lay.setOrientation(1); lay.setPadding(dp(16), dp(8), dp(16), 0);
+        View prev = new View(this); lay.addView(prev, -1, dp(52));
+        TextView code = label(lay, "", 14);
+        float[] hsv = new float[3]; Color.colorToHSV(initial, hsv); int[] al = {Color.alpha(initial)};
+        SeekBar[] bars = new SeekBar[4]; int[] max = {360, 100, 100, 255};
+        String[] bn = {"Оттенок", "Насыщенность", "Яркость", "Прозрачность"};
+        Runnable upd = () -> { int c = Color.HSVToColor(al[0], hsv); prev.setBackgroundColor(c); code.setText(hex(c)); };
+        int[] sw = {0xFFFFFFFF, 0xFFFF2030, 0xFFFF8A00, 0xFFFFD60A, 0xFF33FF88, 0xFF00E5FF, 0xFF2F7BFF, 0xFF8B5CF6, 0xFFFF4FD8, 0xFF000000};
+        LinearLayout row = new LinearLayout(this); lay.addView(row, -1, dp(40));
+        for (int c : sw) {
+            View v = new View(this); v.setBackgroundColor(c);
+            v.setOnClickListener(x -> {
+                Color.colorToHSV(c, hsv); al[0] = 255;
+                bars[0].setProgress((int) hsv[0]); bars[1].setProgress((int) (hsv[1] * 100)); bars[2].setProgress((int) (hsv[2] * 100)); bars[3].setProgress(255);
+                upd.run();
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1); lp.setMargins(3, 3, 3, 3); row.addView(v, lp);
+        }
+        int[] start = {(int) hsv[0], (int) (hsv[1] * 100), (int) (hsv[2] * 100), al[0]};
+        for (int i = 0; i < 4; i++) {
+            label(lay, bn[i], 13);
+            SeekBar b = bars[i] = new SeekBar(this); b.setMax(max[i]); b.setProgress(start[i]); lay.addView(b, -1, dp(32));
+            if (i == 0) {
+                GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                    new int[] {0xFFFF0000, 0xFFFFFF00, 0xFF00FF00, 0xFF00FFFF, 0xFF0000FF, 0xFFFF00FF, 0xFFFF0000});
+                g.setCornerRadius(dp(8)); b.setBackground(g);
+            }
+            b.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                public void onProgressChanged(SeekBar s, int v, boolean user) {
+                    if (!user) return;
+                    hsv[0] = bars[0].getProgress(); hsv[1] = bars[1].getProgress() / 100f; hsv[2] = bars[2].getProgress() / 100f; al[0] = bars[3].getProgress(); upd.run();
+                }
+                public void onStartTrackingTouch(SeekBar s) { }
+                public void onStopTrackingTouch(SeekBar s) { }
+            });
+        }
+        upd.run();
+        new AlertDialog.Builder(this).setTitle("Палитра").setView(lay)
+            .setPositiveButton("Выбрать", (d, w) -> done.accept(hex(Color.HSVToColor(al[0], hsv)))).setNegativeButton("Отмена", null).show();
     }
     void save(String key, String value) { Draw.prefs(this).edit().putString(key, value).apply(); Draw.refresh(this); }
     void options(String key, String... names) {
@@ -444,7 +507,7 @@ public class Main extends Activity {
     }
     void clock() {
         screen(4, "Часы");
-        ImageView img = new ImageView(this); img.setBackground(shape(0xFF1B1B20, 0x55FFFFFF)); box.addView(img, -1, dp(190));
+        ImageView img = new ImageView(this); img.setBackground(shape(0xFF150E20, 0xFF3A2757)); box.addView(img, -1, dp(190));
         button(box, "Добавить часы на экран", true, () -> {
             if (!AppWidgetManager.getInstance(this).requestPinAppWidget(new ComponentName(this, Clock.class), null, null))
                 toast("Добавь «WidgetLab часы» вручную");
@@ -564,7 +627,12 @@ public class Main extends Activity {
         Switch ls = new Switch(this); ls.setText("Прятать в горизонтальном режиме (игры)"); ls.setTextColor(Color.WHITE);
         ls.setChecked(p.getBoolean("ishide", true)); box.addView(ls, -1, dp(52));
         ls.setOnCheckedChangeListener((v, on) -> { p.edit().putBoolean("ishide", on).apply(); Draw.refresh(this); });
-        slider(box, "Отступ сверху", "isy", 0, 80, 4);
+        slider(box, "Отступ сверху", "isy", 0, 600, 4);
+        button(box, "Режим макета: двигать островок", false, () -> {
+            if (Island.live == null) { toast("Сначала дай доступ к уведомлениям"); return; }
+            Island.live.startEdit();
+            startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        });
         button(box, "Показать пример", true, () -> { if (Island.live != null) Island.live.demo(); else toast("Сначала дай доступ к уведомлениям"); });
         box = main; box = card("Вид островка");
         label(box, "Цвет фона", 14);
@@ -581,7 +649,7 @@ public class Main extends Activity {
         slider(box, "Ширина", "isw", 100, 260, 180);
         slider(box, "Скругление", "isr", 6, 30, 26);
         slider(box, "Прозрачность, %", "isa", 20, 100, 100);
-        slider(box, "Сдвиг влево / вправо", "isx", -150, 150, 0);
+        slider(box, "Сдвиг влево / вправо", "isx", -400, 400, 0);
         box = main;
     }
     void settings() {
@@ -589,6 +657,7 @@ public class Main extends Activity {
         SharedPreferences p = Draw.prefs(this);
         LinearLayout main = box; box = card("Текст и цвет анимаций");
         EditText a = field(p.getString("text", "balance")), b = field(p.getString("color", "#2f7bff"));
+        button(box, "Палитра для цвета анимаций", false, () -> pickColor(Color.parseColor("#2f7bff"), hx -> b.setText(hx)));
         button(box, "Сохранить", true, () -> {
             p.edit().putString("text", a.getText().toString()).putString("color", b.getText().toString().trim()).apply();
             Draw.refresh(this); home();

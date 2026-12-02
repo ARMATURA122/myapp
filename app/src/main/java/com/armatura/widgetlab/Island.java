@@ -17,7 +17,7 @@ import java.util.List;
 public class Island extends NotificationListenerService {
     static Island live;
     final Handler h = new Handler(Looper.getMainLooper());
-    MediaSessionManager sessions; MediaController player; LinearLayout view; boolean open; long demoUntil;
+    MediaSessionManager sessions; MediaController player; LinearLayout view; boolean open; long demoUntil; boolean edit; View pill;
     final MediaController.Callback changes = new MediaController.Callback() {
         @Override public void onPlaybackStateChanged(PlaybackState s) { update(); }
         @Override public void onMetadataChanged(MediaMetadata m) { update(); }
@@ -63,13 +63,32 @@ public class Island extends NotificationListenerService {
         t.setGravity(Gravity.CENTER); t.setSingleLine(); t.setEllipsize(TextUtils.TruncateAt.END);
         t.setOnClickListener(v -> r.run()); return t;
     }
+    void startEdit() {
+        edit = true;
+        LinearLayout row = new LinearLayout(this); row.setBackgroundColor(0xEE1A1126); row.setPadding(24, 12, 24, 12);
+        for (String t : new String[] {"−", "+", "Готово"}) {
+            TextView b = new TextView(this); b.setText(t); b.setTextColor(Color.WHITE); b.setTextSize(22); b.setPadding(36, 12, 36, 12);
+            b.setOnClickListener(v -> {
+                if (t.equals("Готово")) { edit = false; if (pill != null) { getSystemService(WindowManager.class).removeView(pill); pill = null; } update(); return; }
+                int cur = Draw.prefs(this).getInt("isscale", 100);
+                Draw.prefs(this).edit().putInt("isscale", Math.max(50, Math.min(200, cur + (t.equals("+") ? 10 : -10)))).apply(); update();
+            });
+            row.addView(b);
+        }
+        pill = row;
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(-2, -2, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT);
+        lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL; lp.y = 160;
+        getSystemService(WindowManager.class).addView(pill, lp);
+        update();
+    }
     void demo() { demoUntil = System.currentTimeMillis() + 4000; update(); h.postDelayed(this::update, 4100); }
     void toggle() { open = !open; update(); }
     void update() {
         h.post(() -> {
             remove();
             SharedPreferences s = Draw.prefs(this);
-            boolean fake = System.currentTimeMillis() < demoUntil, on = player != null && playing(player);
+            boolean fake = edit || System.currentTimeMillis() < demoUntil, on = player != null && playing(player);
             int mode = s.getInt("ismode", 0);
             boolean music = mode != 1 && player != null && (on || open), apps = mode != 0;
             if (live == null || !music && !apps && !fake || !fake && !s.getBoolean("isl", false)
@@ -79,7 +98,7 @@ public class Island extends NotificationListenerService {
             String title = m != null ? m.getString(MediaMetadata.METADATA_KEY_TITLE) : fake ? "Название трека" : apps ? "Приложения" : null;
             String artist = m == null ? null : m.getString(MediaMetadata.METADATA_KEY_ARTIST);
             Bitmap art = m == null ? null : m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
-            view = new LinearLayout(this); view.setOrientation(LinearLayout.VERTICAL); view.setPadding(dp(10), dp(5), dp(10), dp(5));
+            view = new LinearLayout(this) { @Override public boolean onInterceptTouchEvent(MotionEvent ev) { return edit; } }; view.setOrientation(LinearLayout.VERTICAL); view.setPadding(dp(10), dp(5), dp(10), dp(5));
             GradientDrawable bg = new GradientDrawable();
             int fill = Color.parseColor(s.getString("isbg", "#000000"));
             bg.setColor(Color.argb(s.getInt("isa", 100) * 255 / 100, Color.red(fill), Color.green(fill), Color.blue(fill)));
@@ -121,6 +140,19 @@ public class Island extends NotificationListenerService {
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT);
             lp.gravity = (s.getInt("ispos", 0) == 0 ? Gravity.TOP : Gravity.BOTTOM) | Gravity.CENTER_HORIZONTAL;
             lp.y = (int) (s.getInt("isy", 4) * getResources().getDisplayMetrics().density); lp.x = (int) (s.getInt("isx", 0) * getResources().getDisplayMetrics().density);
+            if (edit) {
+                float dn = getResources().getDisplayMetrics().density; int sign = s.getInt("ispos", 0) == 0 ? 1 : -1; float[] d = new float[2];
+                view.setOnTouchListener((vw, ev) -> {
+                    if (ev.getAction() == MotionEvent.ACTION_DOWN) { d[0] = ev.getRawX() - lp.x; d[1] = ev.getRawY() - sign * lp.y; }
+                    else if (ev.getAction() == MotionEvent.ACTION_MOVE) {
+                        lp.x = (int) (ev.getRawX() - d[0]); lp.y = (int) (sign * (ev.getRawY() - d[1]));
+                        getSystemService(WindowManager.class).updateViewLayout(view, lp);
+                    } else if (ev.getAction() == MotionEvent.ACTION_UP) {
+                        s.edit().putInt("isx", Math.round(lp.x / dn)).putInt("isy", Math.max(0, Math.round(lp.y / dn))).apply();
+                    }
+                    return true;
+                });
+            }
             getSystemService(WindowManager.class).addView(view, lp);
         });
     }
