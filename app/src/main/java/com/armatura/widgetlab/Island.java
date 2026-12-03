@@ -24,7 +24,7 @@ public class Island extends NotificationListenerService {
     final Handler h = new Handler(Looper.getMainLooper());
     MediaSessionManager sessions; MediaController player; IslandView.Root view; View pill;
     boolean open, edit; long demoUntil, noteUntil; int hp = -1;
-    String noteTitle, noteText; Bitmap noteIcon; PendingIntent noteIntent; boolean noteOpen, listOpen; long listUntil, demoListUntil;
+    String noteTitle, noteText; Bitmap noteIcon; PendingIntent noteIntent; boolean noteOpen, listOpen, callIncoming; IslandView.Msg call; java.util.List<Notification.Action> callActs = new java.util.ArrayList<>(); long listUntil, demoListUntil;
     final java.util.ArrayList<IslandView.Msg> msgs = new java.util.ArrayList<>(), demoMsgs = new java.util.ArrayList<>();
     IslandView.Msg msg(StatusBarNotification sbn) {
         Notification n = sbn.getNotification(); IslandView.Msg m = new IslandView.Msg();
@@ -47,6 +47,10 @@ public class Island extends NotificationListenerService {
     // сообщения: всплывающее окошко и список последних, в том числе в режиме «Не беспокоить» и в играх
     @Override public void onNotificationPosted(StatusBarNotification sbn) {
         SharedPreferences s = Draw.prefs(this);
+        if (Notification.CATEGORY_CALL.equals(sbn.getNotification().category) && s.getBoolean("iscall", true) && !sbn.getPackageName().equals(getPackageName())) {
+            Notification cn = sbn.getNotification(); call = msg(sbn); callIncoming = cn.extras.getInt("android.callType", 1) != 2;
+            callActs = cn.actions == null ? new java.util.ArrayList<>() : java.util.Arrays.asList(cn.actions); update(); return;
+        }
         if (!s.getBoolean("isnotif", false) || sbn.getPackageName().equals(getPackageName())) return;
         Notification n = sbn.getNotification();
         if ((n.flags & (Notification.FLAG_ONGOING_EVENT | Notification.FLAG_GROUP_SUMMARY)) != 0) return;
@@ -68,6 +72,7 @@ public class Island extends NotificationListenerService {
     }
     @Override public void onNotificationRemoved(StatusBarNotification sbn) {
         boolean changed = false;
+        if (call != null && call.key.equals(sbn.getKey())) { call = null; changed = true; }
         for (int i = msgs.size() - 1; i >= 0; i--) if (msgs.get(i).key.equals(sbn.getKey())) { msgs.remove(i); changed = true; }
         if (changed) update();
     }
@@ -116,6 +121,7 @@ public class Island extends NotificationListenerService {
         f.addAction(BluetoothDevice.ACTION_ACL_CONNECTED); f.addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(bt, f, Context.RECEIVER_EXPORTED); else registerReceiver(bt, f);
         getSystemService(DisplayManager.class).registerDisplayListener(rot, h);
+        registerReceiver(pw, new IntentFilter(Intent.ACTION_POWER_CONNECTED));
         poll();
         choose(sessions.getActiveSessions(me()));
     }
@@ -123,10 +129,23 @@ public class Island extends NotificationListenerService {
         live = null;
         try { unregisterReceiver(bt); } catch (Exception ignored) { }
         getSystemService(DisplayManager.class).unregisterDisplayListener(rot);
+        try { unregisterReceiver(pw); } catch (Exception ignored) { }
         if (sessions != null) sessions.removeOnActiveSessionsChangedListener(list);
         if (player != null) player.unregisterCallback(changes);
         remove();
     }
+    final BroadcastReceiver pw = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            if (!Draw.prefs(c).getBoolean("ischarge", true)) return;
+            Intent b = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            int lv = b == null ? 0 : b.getIntExtra("level", 0) * 100 / Math.max(1, b.getIntExtra("scale", 100));
+            Bitmap ic = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888); Canvas cv = new Canvas(ic); Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            p.setColor(0xFF33CC66); cv.drawCircle(48, 48, 48, p); p.setColor(Color.WHITE);
+            Path q = new Path(); q.moveTo(54, 14); q.lineTo(26, 54); q.lineTo(46, 54); q.lineTo(40, 82); q.lineTo(70, 40); q.lineTo(50, 40); q.close(); cv.drawPath(q, p);
+            noteTitle = "Зарядка"; noteText = lv + "% · заряжается"; noteIcon = ic; noteIntent = null; noteOpen = false;
+            noteUntil = System.currentTimeMillis() + 4000; update(); h.postDelayed(Island.this::update, 4200);
+        }
+    };
     void poll() {
         try {
             int best = -1;
@@ -210,13 +229,14 @@ public class Island extends NotificationListenerService {
             remove();
             SharedPreferences s = Draw.prefs(this);
             boolean note = System.currentTimeMillis() < noteUntil;
-            boolean demoL = System.currentTimeMillis() < demoListUntil, listMode = demoL || listOpen && !msgs.isEmpty();
+            boolean callMode = call != null && s.getBoolean("iscall", true);
+            boolean demoL = System.currentTimeMillis() < demoListUntil, listMode = !callMode && (demoL || listOpen && !msgs.isEmpty());
             boolean fake = edit || System.currentTimeMillis() < demoUntil, on = player != null && playing(player);
             int mode = s.getInt("ismode", 0);
             boolean music = mode != 1 && player != null && (on || open), apps = mode != 0;
-            if (live == null || !note && !listMode && (!music && !apps && !fake || !fake && !s.getBoolean("isl", false))
+            if (live == null || !note && !listMode && !callMode && (!music && !apps && !fake || !fake && !s.getBoolean("isl", false))
                     || !android.provider.Settings.canDrawOverlays(this)) return;
-            if (!fake && !note && !listMode && (s.getBoolean("ishide", true) && landscape() || hiddenFor(Layers.fg))) return;
+            if (!fake && !note && !listMode && !callMode && (s.getBoolean("ishide", true) && landscape() || hiddenFor(Layers.fg))) return;
             MediaMetadata m = music && player != null ? player.getMetadata() : null;
             IslandView.Data d = new IslandView.Data();
             d.music = music || fake; d.apps = apps; d.open = open; d.playing = on || fake && player == null;
@@ -239,11 +259,20 @@ public class Island extends NotificationListenerService {
                 Intent go = getPackageManager().getLaunchIntentForPackage(pkg);
                 if (go != null) { open = false; startActivity(go.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); update(); }
             };
-            if (note && !listMode) {
+            if (note && !listMode && !callMode) {
                 d.note = true; d.music = false; d.open = true; d.title = noteTitle; d.artist = noteText; d.art = noteIcon;
                 d.noteFull = noteOpen;
                 // первое нажатие раскрывает сообщение, чтобы его прочитать, второе открывает приложение
                 d.toggle = this::openList;
+            }
+            if (callMode) {
+                d.note = true; d.music = false; d.apps = false; d.open = true; d.title = callIncoming ? "Входящий звонок" : "Звонок";
+                d.artist = call.title.isEmpty() ? call.text : call.title; d.art = call.icon; d.toggle = null;
+                d.acts = new java.util.ArrayList<>(); d.actRuns = new java.util.ArrayList<>();
+                for (Notification.Action act : callActs) {
+                    d.acts.add(String.valueOf(act.title));
+                    d.actRuns.add(() -> { try { if (act.actionIntent != null) act.actionIntent.send(); } catch (Exception ignored) { } });
+                }
             }
             d.longPress = () -> { if (!msgs.isEmpty()) openList(); };
             if (listMode) {
@@ -254,7 +283,7 @@ public class Island extends NotificationListenerService {
             }
             view = IslandView.build(this, d); view.block = edit;
             float dn = getResources().getDisplayMetrics().density;
-            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(IslandView.width(this, open || note || listMode), -2,
+            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(IslandView.width(this, open || note || listMode || callMode), -2,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT);
             lp.gravity = (s.getInt("ispos", 0) == 0 ? Gravity.TOP : Gravity.BOTTOM) | Gravity.CENTER_HORIZONTAL;

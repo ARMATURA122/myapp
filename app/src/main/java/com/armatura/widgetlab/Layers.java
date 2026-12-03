@@ -28,6 +28,28 @@ public class Layers extends AccessibilityService {
     static final HashMap<String, Bitmap[]> cache = new HashMap<>();
     static final HashMap<String, int[]> ready = new HashMap<>();
     final Handler h = new Handler(Looper.getMainLooper());
+    Charge charge;
+    final BroadcastReceiver pw = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            if (Intent.ACTION_POWER_CONNECTED.equals(i.getAction())) showCharge(false);
+            eval();
+        }
+    };
+    // анимация зарядки поверх всего, в том числе на экране блокировки
+    void showCharge(boolean force) {
+        SharedPreferences s = Draw.prefs(this);
+        if (!force && !s.getBoolean("chon", true)) return;
+        h.post(() -> {
+            if (charge != null) { try { getSystemService(WindowManager.class).removeView(charge); } catch (Exception ignored) { } charge = null; }
+            Charge v = new Charge(this); charge = v;
+            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(-1, -1, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED, PixelFormat.TRANSLUCENT);
+            lp.preferredRefreshRate = 120f;
+            try { getSystemService(WindowManager.class).addView(v, lp); } catch (Exception e) { charge = null; return; }
+            h.postDelayed(() -> { if (charge == v) { try { getSystemService(WindowManager.class).removeView(v); } catch (Exception ignored) { } charge = null; } }, s.getInt("chsec", 3) * 1000L + 300);
+        });
+    }
     final ImageView[] views = new ImageView[N]; final String[] keys = new String[N]; final Runnable[] loops = new Runnable[N];
     boolean home, bouncer, edit; long lastCheck; Snow snow;
     final Runnable clearer = () -> { bouncer = false; eval(); }; int sel = -1; long demo; View pill;
@@ -56,8 +78,12 @@ public class Layers extends AccessibilityService {
         IntentFilter f = new IntentFilter(Intent.ACTION_SCREEN_ON);
         f.addAction(Intent.ACTION_SCREEN_OFF); f.addAction(Intent.ACTION_USER_PRESENT);
         registerReceiver(rx, f);
+        IntentFilter pf = new IntentFilter(Intent.ACTION_POWER_CONNECTED);
+        pf.addAction(Intent.ACTION_POWER_DISCONNECTED); pf.addAction(Intent.ACTION_BATTERY_LOW); pf.addAction(Intent.ACTION_BATTERY_OKAY);
+        pf.addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED);
+        registerReceiver(pw, pf);
         getSystemService(android.hardware.display.DisplayManager.class).registerDisplayListener(rot, h);
-        h.postDelayed(new Runnable() { public void run() { if (live == null) return; eval(); h.postDelayed(this, snow != null ? 2000 : 30000); } }, 30000);
+        h.postDelayed(new Runnable() { public void run() { if (live == null) return; Weather.refresh(Layers.this, false, null); eval(); h.postDelayed(this, snow != null ? 2000 : 30000); } }, 30000);
         reload();
     }
     String launcher() {
@@ -109,14 +135,15 @@ public class Layers extends AccessibilityService {
             boolean locked = getSystemService(KeyguardManager.class).isKeyguardLocked();
             boolean off = !getSystemService(PowerManager.class).isInteractive();
             SharedPreferences s = Draw.prefs(this);
+            boolean saver = Draw.saver(this);
             for (int i = 0; i < N; i++) {
                 int type = s.getInt("ly" + i + "t", 0), where = s.getInt("ly" + i + "w", 0);
-                boolean want = type > 0 && !off && (edit || System.currentTimeMillis() < demo
+                boolean want = type > 0 && !(type == 3 && saver) && !off && (edit || System.currentTimeMillis() < demo
                     || locked && !bouncer && where != 1 || !locked && home && where != 0);
                 if (want) show(i, type); else hide(i);
             }
             int sw = s.getInt("snwhere", 2);
-            boolean snowOn = s.getBoolean("snon", false);
+            boolean snowOn = s.getBoolean("snon", false) || s.getBoolean("wxon", false);
             if (snowOn && snow == null) {
                 snow = new Snow(this); snow.setVisibility(View.INVISIBLE);
                 WindowManager.LayoutParams lp = new WindowManager.LayoutParams(-1, -1, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
@@ -131,13 +158,14 @@ public class Layers extends AccessibilityService {
             // окно снега остаётся на месте, меняется только видимость, поэтому нет задержки и мигания
             if (snow != null) {
                 // при выключенном экране снег уже стоит видимым, поэтому на блокировке он появляется сразу
-                boolean vis = !edit && (off ? sw != 1 : locked && !bouncer && sw != 1 || !locked && home && sw != 0);
+                boolean vis = !edit && !saver && Weather.effect(this) >= 0 && (off ? sw != 1 : locked && !bouncer && sw != 1 || !locked && home && sw != 0);
                 int want = vis ? View.VISIBLE : View.INVISIBLE;
                 if (snow.getVisibility() != want) snow.setVisibility(want);
             }
         });
     }
     void reload() {
+        Weather.refresh(this, false, null);
         cache.clear(); ready.clear();
         for (int i = 0; i < N; i++) {
             keys[i] = null;
@@ -226,6 +254,8 @@ public class Layers extends AccessibilityService {
         if (snow != null) { try { getSystemService(WindowManager.class).removeView(snow); } catch (Exception ignored) { } snow = null; }
         live = null;
         try { unregisterReceiver(rx); } catch (Exception ignored) { }
+        try { unregisterReceiver(pw); } catch (Exception ignored) { }
+        if (charge != null) { try { getSystemService(WindowManager.class).removeView(charge); } catch (Exception ignored) { } charge = null; }
         getSystemService(android.hardware.display.DisplayManager.class).unregisterDisplayListener(rot);
         super.onDestroy();
     }

@@ -43,7 +43,7 @@ public class Wall extends WallpaperService {
                                 Canvas cv = sh.lockCanvas();
                                 if (cv != null) { cv.drawBitmap(b, null, f, null); sh.unlockCanvasAndPost(cv); }
                             }
-                            Thread.sleep(Math.max(2, 16 - (SystemClock.elapsedRealtime() - t0)));
+                            Thread.sleep(Math.max(2, (Draw.saver(Wall.this) ? 100 : 16) - (SystemClock.elapsedRealtime() - t0)));
                         } catch (Exception e) { try { Thread.sleep(500); } catch (Exception ignored) { } }
                     }
                 });

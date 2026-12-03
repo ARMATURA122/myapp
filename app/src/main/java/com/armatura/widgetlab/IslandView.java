@@ -13,6 +13,7 @@ import java.util.function.Consumer;
 class IslandView {
     static class Data {
         String title, artist; Bitmap art; boolean music, apps, playing, open, fake, note, noteFull;
+        List<String> acts; List<Runnable> actRuns;
         List<Msg> list; Runnable clear, close, longPress; Consumer<Msg> openMsg; float progress = -1; int battery = -1;
         Runnable toggle, prev, play, next, back, fwd, openApp; Consumer<Float> seek; List<String> pkgs = new ArrayList<>(); Consumer<String> launch;
     }
@@ -153,6 +154,16 @@ class IslandView {
             top.addView(new Ic(c, 7, tx), dp(den, 14), dp(den, 14));
             TextView b = new TextView(c); b.setText(d.battery + "%"); b.setTextColor(tx); b.setTextSize(10 * den / c.getResources().getDisplayMetrics().density);
             top.addView(b, new LinearLayout.LayoutParams(-2, -1));
+        }
+        if (d.acts != null && !d.acts.isEmpty()) {
+            LinearLayout row = new LinearLayout(c); row.setPadding(0, dp(den, 4), 0, dp(den, 2)); v.addView(row, -1, -2);
+            for (int i = 0; i < d.acts.size() && i < 3; i++) {
+                int k = i; TextView b = txt(c, d.acts.get(i), 14, tx, den, true); b.setGravity(Gravity.CENTER); b.setSingleLine();
+                GradientDrawable g = new GradientDrawable(); g.setColor(i == d.acts.size() - 1 && d.acts.size() > 1 ? 0x6633CC66 : 0x44FFFFFF); g.setCornerRadius(dp(den, 18));
+                b.setBackground(g); b.setPadding(dp(den, 6), dp(den, 10), dp(den, 6), dp(den, 10));
+                b.setOnClickListener(x -> d.actRuns.get(k).run());
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1); lp.setMargins(dp(den, 4), 0, dp(den, 4), 0); row.addView(b, lp);
+            }
         }
         if (d.open && d.music && d.progress >= 0 && s.getBoolean("isprog", true)) {
             Bar bar = new Bar(c); bar.color = tx; bar.f = d.progress; bar.seek = d.seek; v.bar = bar; v.addView(bar, -1, dp(den, 18));

@@ -13,6 +13,15 @@ class Draw {
     static int[] screen(Context c) { Point p = new Point(); c.getSystemService(WindowManager.class).getDefaultDisplay().getRealSize(p); return new int[] {p.x, p.y}; }
     static boolean land(Context c) { int[] s = screen(c); return s[0] > s[1]; }
     static String k(Context c, String base) { return land(c) ? base + "L" : base; }
+    // экономия батареи: включена системная или заряд ниже порога без зарядки
+    static boolean saver(Context c) {
+        if (!prefs(c).getBoolean("saver", true)) return false;
+        if (c.getSystemService(android.os.PowerManager.class).isPowerSaveMode()) return true;
+        Intent b = c.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        if (b == null) return false;
+        int lv = b.getIntExtra("level", 100) * 100 / Math.max(1, b.getIntExtra("scale", 100));
+        return lv <= prefs(c).getInt("savlvl", 20) && b.getIntExtra("plugged", 0) == 0;
+    }
     static File dir(Context c) { File d = new File(c.getFilesDir(), "widgets"); d.mkdirs(); return d; }
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("p", 0); }
     static Bitmap frame(Context c, String name, double t) { return frame(c, name, t, 400, 400); }

@@ -66,9 +66,9 @@ public class Main extends Activity {
         hs = new HorizontalScrollView(this); hs.setHorizontalScrollBarEnabled(false); root.addView(hs, -1, -2);
         int nx = navX; hs.post(() -> hs.scrollTo(nx, 0));
         LinearLayout nav = new LinearLayout(this); nav.setPadding(dp(8), dp(4), dp(8), dp(6)); hs.addView(nav);
-        String[] tn = {"Виджеты", "Символы", "Часы", "Отпечаток", "Островок", "Обои", "Виджеты экрана", "Снег", "Экран блок.", "Телефон", "Настройки"};
-        int[] tp = {0, 10, 4, 3, 5, 6, 9, 11, 8, 7, 2};
-        Runnable[] ta = {this::home, this::symbols, this::clock, this::finger, this::island, this::wallpapers, this::layers, this::snow, this::lock, this::phone, this::settings};
+        String[] tn = {"Виджеты", "Символы", "Часы", "Отпечаток", "Островок", "Обои", "Виджеты экрана", "Погода", "Зарядка", "Экран блок.", "Телефон", "Настройки"};
+        int[] tp = {0, 10, 4, 3, 5, 6, 9, 11, 12, 8, 7, 2};
+        Runnable[] ta = {this::home, this::symbols, this::clock, this::finger, this::island, this::wallpapers, this::layers, this::snow, this::charging, this::lock, this::phone, this::settings};
         for (int i = 0; i < tn.length; i++) {
             TextView t = button(nav, tn[i], p == tp[i] || p == 1 && i == 0, ta[i]);
             t.setTextSize(13); t.setLayoutParams(new LinearLayout.LayoutParams(dp(104), dp(48)));
@@ -265,12 +265,22 @@ public class Main extends Activity {
     void snow() {
         screen(11, "Снег");
         SharedPreferences p = Draw.prefs(this);
-        Snow view = new Snow(this); view.setBackground(shape(0xFF0A0612, 0xFF3A2757)); box.addView(view, -1, dp(220));
+        Snow view = new Snow(this); view.demo = true; view.setBackground(shape(0xFF0A0612, 0xFF3A2757)); box.addView(view, -1, dp(220));
         LinearLayout main = box; box = card("Снег на экране");
-        Switch on = new Switch(this); on.setText("Включить снег"); on.setTextColor(Color.WHITE); on.setChecked(p.getBoolean("snon", false)); box.addView(on, -1, dp(52));
+        Switch on = new Switch(this); on.setText("Снег вручную"); on.setTextColor(Color.WHITE); on.setChecked(p.getBoolean("snon", false)); box.addView(on, -1, dp(52));
         on.setOnCheckedChangeListener((v, c) -> { p.edit().putBoolean("snon", c).apply(); if (Layers.live != null) Layers.live.eval(); else toast("Включи службу во вкладке «Слои»"); });
         label(box, "Где показывать", 14); options("snwhere", "Блокировка", "Главный", "Оба");
         label(box, "Форма", 14); options("snshape", "Круги", "Снежинки", "Звёзды");
+        box = main; box = card("Погода сама");
+        label(box, "Ночью появится луна и звёзды, в дождь пойдёт дождь, в снег снег, в грозу молнии. Нужна служба из «Виджеты экрана».", 13);
+        sw("Показывать погоду по городу", "wxon", false, null);
+        EditText city = field(p.getString("wxcity", "Київ"));
+        TextView st = label(box, Weather.info, 13);
+        button(box, "Найти город и проверить погоду", true, () -> {
+            p.edit().putString("wxcity", city.getText().toString().trim()).apply(); st.setText("Ищу...");
+            Weather.refresh(this, true, r -> h.post(() -> st.setText(r)));
+        });
+        label(box, "Показать эффект вручную (для проверки)", 14); options("wxforce", "Авто", "Снег", "Дождь", "Ночь", "Гроза");
         box = main; box = card("Настройка");
         slider(box, "Количество", "snamount", 10, 400, 120);
         slider(box, "Скорость, %", "snspeed", 20, 300, 100);
@@ -279,6 +289,22 @@ public class Main extends Activity {
         slider(box, "Непрозрачность, %", "snopacity", 20, 100, 85);
         label(box, "Цвет", 14);
         choices("sncolor", new String[] {"Белый", "Голубой", "Розовый", "Золотой", "Своё"}, new String[] {"#ffffff", "#9fd8ff", "#ff9ad5", "#ffd966", null});
+        box = main;
+    }
+    void charging() {
+        screen(12, "Зарядка и звонки");
+        LinearLayout main = box; box = card("Анимация зарядки");
+        label(box, "Появляется поверх экрана при подключении зарядки, в том числе на блокировке. Нужна служба из «Виджеты экрана».", 13);
+        sw("Показывать анимацию", "chon", true, null);
+        label(box, "Стиль", 14); options("chstyle", "Кольцо", "Волна", "Разряды");
+        label(box, "Цвет", 14);
+        choices("chcol", new String[] {"Зелёный", "Синий", "Красный", "Жёлтый", "Свой"}, new String[] {"#33ff88", "#2f7bff", "#ff2030", "#ffd60a", null});
+        slider(box, "Длительность, с", "chsec", 2, 8, 3);
+        button(box, "Показать пример", true, () -> { if (Layers.live != null) Layers.live.showCharge(true); else toast("Сначала включи службу в «Виджеты экрана»"); });
+        box = main; box = card("В островке");
+        sw("Зарядка в островке", "ischarge", true, null);
+        sw("Звонки в островке (ответить и сбросить)", "iscall", true, null);
+        label(box, "Нужны доступ к уведомлениям и «Поверх приложений».", 13);
         box = main;
     }
     void layers() {
@@ -474,7 +500,7 @@ public class Main extends Activity {
     }
     // подсвечивает выбранный вариант; незнакомое значение означает «Свой»
     void marks(TextView[] b, String key, String[] values) {
-        String def = key.equals("sncolor") ? "#ffffff" : key.equals("ifc1") ? "#2f7bff" : key.equals("iftx") ? "#ffffff" : key.equals("ifbg") ? "#000000" : key.equals("isbg") ? "#000000" : key.equals("istx") ? "#ffffff" : key.equals("isbd") ? "#55ffffff" : key.equals("ckc1") ? "#ffffff" : key.equals("ckc2") ? "#ff2030" : key.equals("ckbg") ? "#00000000" : !key.startsWith("bk") ? "" : key.endsWith(".gif") ? "#00000000" : "#05070b";
+        String def = key.equals("chcol") ? "#33ff88" : key.equals("sncolor") ? "#ffffff" : key.equals("ifc1") ? "#2f7bff" : key.equals("iftx") ? "#ffffff" : key.equals("ifbg") ? "#000000" : key.equals("isbg") ? "#000000" : key.equals("istx") ? "#ffffff" : key.equals("isbd") ? "#55ffffff" : key.equals("ckc1") ? "#ffffff" : key.equals("ckc2") ? "#ff2030" : key.equals("ckbg") ? "#00000000" : !key.startsWith("bk") ? "" : key.endsWith(".gif") ? "#00000000" : "#05070b";
         String cur = Draw.prefs(this).getString(key, def);
         int sel = values.length - 1;
         for (int i = 0; i < values.length; i++) if (cur.equalsIgnoreCase(values[i])) sel = i;
@@ -779,6 +805,10 @@ public class Main extends Activity {
             p.edit().putString("text", a.getText().toString()).putString("color", b.getText().toString().trim()).apply();
             Draw.refresh(this); home();
         });
+        box = main; box = card("Экономия батареи");
+        label(box, "При включённой системной экономии или низком заряде без зарядки приложение выключает снег, погоду, анимации в слоях и отпечатке, а живые обои замедляет.", 13);
+        sw("Включить экономию", "saver", true, null);
+        slider(box, "Порог заряда, %", "savlvl", 5, 50, 20);
         box = main; box = card("Расход ресурсов");
         TextView info = label(box, "", 14);
         Runnable upd = () -> {

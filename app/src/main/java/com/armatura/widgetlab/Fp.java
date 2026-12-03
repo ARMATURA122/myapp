@@ -29,6 +29,7 @@ class Fp {
     }
     void show() {
         hide();
+        if (Draw.saver(c)) return;
         Bitmap[] f = frames;
         if (f == null || !android.provider.Settings.canDrawOverlays(c)) return;
         int pos = Draw.prefs(c).getInt("fppos", 0);
