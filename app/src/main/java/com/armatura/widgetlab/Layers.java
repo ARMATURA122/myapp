@@ -28,9 +28,13 @@ public class Layers extends AccessibilityService {
     static final HashMap<String, Bitmap[]> cache = new HashMap<>();
     static final HashMap<String, int[]> ready = new HashMap<>();
     final Handler h = new Handler(Looper.getMainLooper());
-    Charge charge; KeyView keyView; String keySig = "";
+    Object modeL; Charge charge; KeyView keyView; String keySig = "";
     // служба получает физические клавиши и мышь только для показа на экране, события она не перехватывает
     @Override protected boolean onKeyEvent(KeyEvent e) {
+        int kc = e.getKeyCode();
+        // гучність і медіакнопки завжди проходять без змін
+        if (kc == KeyEvent.KEYCODE_VOLUME_UP || kc == KeyEvent.KEYCODE_VOLUME_DOWN || kc == KeyEvent.KEYCODE_VOLUME_MUTE || kc == KeyEvent.KEYCODE_HEADSETHOOK
+                || kc == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE || kc == KeyEvent.KEYCODE_MEDIA_NEXT || kc == KeyEvent.KEYCODE_MEDIA_PREVIOUS || kc == KeyEvent.KEYCODE_POWER) return false;
         if (keyView != null) {
             int a = e.getAction(); String k = KeyView.label(e.getKeyCode());
             if (a == KeyEvent.ACTION_DOWN || a == KeyEvent.ACTION_UP) keyView.key(k, a == KeyEvent.ACTION_DOWN);
@@ -111,6 +115,10 @@ public class Layers extends AccessibilityService {
         pf.addAction(Intent.ACTION_POWER_DISCONNECTED); pf.addAction(Intent.ACTION_BATTERY_LOW); pf.addAction(Intent.ACTION_BATTERY_OKAY);
         pf.addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED);
         registerReceiver(pw, pf);
+        if (Build.VERSION.SDK_INT >= 31) {
+            try { modeL = (android.media.AudioManager.OnModeChangedListener) m -> eval(); getSystemService(android.media.AudioManager.class).addOnModeChangedListener(getMainExecutor(), (android.media.AudioManager.OnModeChangedListener) modeL); }
+            catch (Throwable ignored) { }
+        }
         getSystemService(android.hardware.display.DisplayManager.class).registerDisplayListener(rot, h);
         h.postDelayed(new Runnable() { public void run() { if (live == null) return; Weather.refresh(Layers.this, false, null); eval(); h.postDelayed(this, snow != null ? 2000 : 30000); } }, 30000);
         reload();
@@ -172,6 +180,15 @@ public class Layers extends AccessibilityService {
                 if (want) show(i, type); else hide(i);
             }
             boolean kv = s.getBoolean("kvon", false);
+            // перехоплення клавіш увімкнене лише поки показ клавіш потрібен
+            try {
+                android.accessibilityservice.AccessibilityServiceInfo si = getServiceInfo();
+                if (si != null) {
+                    int fl = kv ? si.flags | android.accessibilityservice.AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
+                        : si.flags & ~android.accessibilityservice.AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS;
+                    if (fl != si.flags) { si.flags = fl; setServiceInfo(si); }
+                }
+            } catch (Exception ignored) { }
             DisplayMetrics km = getResources().getDisplayMetrics();
             int kp = s.getInt("kvpos", 0), kw = (int) (km.widthPixels * .6f * s.getInt("kvsize", 100) / 100f);
             String ksig = kv + "," + kp + "," + kw;
@@ -297,6 +314,7 @@ public class Layers extends AccessibilityService {
         live = null;
         try { unregisterReceiver(rx); } catch (Exception ignored) { }
         try { unregisterReceiver(pw); } catch (Exception ignored) { }
+        if (Build.VERSION.SDK_INT >= 31 && modeL != null) { try { getSystemService(android.media.AudioManager.class).removeOnModeChangedListener((android.media.AudioManager.OnModeChangedListener) modeL); } catch (Throwable ignored) { } }
         if (charge != null) { try { getSystemService(WindowManager.class).removeView(charge); } catch (Exception ignored) { } charge = null; }
         getSystemService(android.hardware.display.DisplayManager.class).unregisterDisplayListener(rot);
         super.onDestroy();

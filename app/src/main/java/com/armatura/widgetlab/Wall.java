@@ -20,7 +20,7 @@ public class Wall extends WallpaperService {
                             mp.setDataSource(new File(getFilesDir(), "wallpaper.mp4").getPath());
                             mp.setLooping(true); mp.setVolume(0, 0); mp.prepare();
                         }
-                        if (visible) mp.start(); else mp.pause();
+                        if (visible) mp.start(); else release();
                     } catch (Exception e) { release(); }
                 } else { release(); if (visible) start(); else stop(); }
             }

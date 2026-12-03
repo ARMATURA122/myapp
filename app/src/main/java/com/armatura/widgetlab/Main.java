@@ -825,6 +825,11 @@ public class Main extends Activity {
             p.edit().putString("text", a.getText().toString()).putString("color", b.getText().toString().trim()).apply();
             Draw.refresh(this); home();
         });
+        box = main; box = card("Звук і мікрофон");
+        label(box, "Анімації зупиняються, щоб не навантажувати процесор і не заважати звуку та мікрофону.", 13);
+        sw("Пауза під час дзвінків і Discord", "pausecall", true, null);
+        sw("Пауза при перегріві телефону", "pausehot", true, null);
+        sw("Пауза, коли грає відео або музика", "pausemusic", false, null);
         box = main; box = card("Экономия батареи");
         label(box, "При включённой системной экономии или низком заряде без зарядки приложение выключает снег, погоду, анимации в слоях и отпечатке, а живые обои замедляет.", 13);
         sw("Включить экономию", "saver", true, null);

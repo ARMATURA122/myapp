@@ -15,6 +15,13 @@ class Draw {
     static String k(Context c, String base) { return land(c) ? base + "L" : base; }
     // экономия батареи: включена системная или заряд ниже порога без зарядки
     static boolean saver(Context c) {
+        SharedPreferences sp = prefs(c);
+        android.media.AudioManager am = c.getSystemService(android.media.AudioManager.class);
+        // анімації не заважають звуку: пауза під час дзвінків і Discord, при перегріві та, за бажанням, коли грає звук
+        if (sp.getBoolean("pausecall", true) && am.getMode() != android.media.AudioManager.MODE_NORMAL) return true;
+        if (sp.getBoolean("pausemusic", false) && am.isMusicActive()) return true;
+        if (android.os.Build.VERSION.SDK_INT >= 29 && sp.getBoolean("pausehot", true)
+                && c.getSystemService(android.os.PowerManager.class).getCurrentThermalStatus() >= android.os.PowerManager.THERMAL_STATUS_MODERATE) return true;
         if (!prefs(c).getBoolean("saver", true)) return false;
         if (c.getSystemService(android.os.PowerManager.class).isPowerSaveMode()) return true;
         Intent b = c.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
