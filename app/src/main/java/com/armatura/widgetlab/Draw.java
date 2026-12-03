@@ -22,6 +22,33 @@ class Draw {
         int lv = b.getIntExtra("level", 100) * 100 / Math.max(1, b.getIntExtra("scale", 100));
         return lv <= prefs(c).getInt("savlvl", 20) && b.getIntExtra("plugged", 0) == 0;
     }
+    static String extrasCache = "{}"; static long extrasAt;
+    // данные для скриптов: заряд, время, погода, играющий трек
+    static synchronized String extras(Context c) {
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (now - extrasAt < 1000) return extrasCache;
+        extrasAt = now;
+        try {
+            org.json.JSONObject o = new org.json.JSONObject();
+            Intent b = c.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            if (b != null) {
+                o.put("battery", b.getIntExtra("level", 0) * 100 / Math.max(1, b.getIntExtra("scale", 100)));
+                o.put("charging", b.getIntExtra("plugged", 0) != 0); o.put("temp", b.getIntExtra("temperature", 0) / 10.0);
+            }
+            java.util.Calendar cal = java.util.Calendar.getInstance();
+            o.put("hour", cal.get(java.util.Calendar.HOUR_OF_DAY)); o.put("minute", cal.get(java.util.Calendar.MINUTE)); o.put("second", cal.get(java.util.Calendar.SECOND));
+            o.put("weather", Weather.code); o.put("is_day", Weather.day == 1);
+            String track = ""; boolean playing = false; Island is = Island.live;
+            if (is != null && is.player != null) {
+                android.media.MediaMetadata md = is.player.getMetadata();
+                if (md != null && md.getString(android.media.MediaMetadata.METADATA_KEY_TITLE) != null) track = md.getString(android.media.MediaMetadata.METADATA_KEY_TITLE);
+                playing = is.playing(is.player);
+            }
+            o.put("track", track); o.put("playing", playing);
+            extrasCache = o.toString();
+        } catch (Exception ignored) { }
+        return extrasCache;
+    }
     static File dir(Context c) { File d = new File(c.getFilesDir(), "widgets"); d.mkdirs(); return d; }
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("p", 0); }
     static Bitmap frame(Context c, String name, double t) { return frame(c, name, t, 400, 400); }
@@ -52,8 +79,7 @@ class Draw {
             Movie m = gif(c, n);
             return new double[] { 0, m == null || m.duration() == 0 ? 1 : m.duration() / 1000.0 };
         }
-        String[] l = Python.getInstance().getModule("engine").callAttr("loop", new File(dir(c), n).getPath()).toString().split(",");
-        return new double[] { Double.parseDouble(l[0]), Double.parseDouble(l[1]) };
+        try { return Scripts.loop(c, n); } catch (Exception e) { return new double[] {0, 4}; }
     }
     static Bitmap frame(Context c, String name, double t, int W, int H) { return frame(c, name, t, W, H, false); }
     static Bitmap frame(Context c, String name, double t, int W, int H, boolean clear) {
@@ -93,8 +119,7 @@ class Draw {
                 return b;
             }
             SharedPreferences s = prefs(c);
-            String json = Python.getInstance().getModule("engine").callAttr("render",
-                new File(dir(c), name).getPath(), t, s.getString("text", "balance"), s.getString("color", "#2f7bff")).toString();
+            String json = Scripts.render(c, new File(dir(c), name).getPath(), t, s.getString("text", "balance"), s.getString("color", "#2f7bff"));
             JSONArray all = new JSONArray(json);
             for (int i = 0; i < all.length(); i++) {
                 JSONArray a = all.getJSONArray(i);

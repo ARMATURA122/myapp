@@ -11,14 +11,16 @@ class Canvas:
 
 cache = {}
 
-def render(path, t, text, color):
+def render(path, t, text, color, extras="{}"):
     m = os.path.getmtime(path)
     if path not in cache or cache[path][0] != m:
         env = {}
         exec(compile(open(path, encoding="utf-8").read(), os.path.basename(path), "exec"), env)
         cache[path] = (m, env["draw"], env.get("LOOP", (0, 4)))
     c = Canvas()
-    cache[path][1](c, t, {"text": text or " ", "color": color})
+    o = json.loads(extras)
+    o.update({"text": text or " ", "color": color})
+    cache[path][1](c, t, o)
     return json.dumps(c.items)
 
 def loop(path):

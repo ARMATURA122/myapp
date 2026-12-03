@@ -28,7 +28,30 @@ public class Layers extends AccessibilityService {
     static final HashMap<String, Bitmap[]> cache = new HashMap<>();
     static final HashMap<String, int[]> ready = new HashMap<>();
     final Handler h = new Handler(Looper.getMainLooper());
-    Charge charge;
+    Charge charge; KeyView keyView; String keySig = "";
+    // служба получает физические клавиши и мышь только для показа на экране, события она не перехватывает
+    @Override protected boolean onKeyEvent(KeyEvent e) {
+        if (keyView != null) {
+            int a = e.getAction(); String k = KeyView.label(e.getKeyCode());
+            if (a == KeyEvent.ACTION_DOWN || a == KeyEvent.ACTION_UP) keyView.key(k, a == KeyEvent.ACTION_DOWN);
+        }
+        return false;
+    }
+    public void onMotionEvent(MotionEvent ev) {
+        if (keyView == null) return;
+        int b = ev.getButtonState();
+        keyView.mouse((b & MotionEvent.BUTTON_PRIMARY) != 0, (b & MotionEvent.BUTTON_SECONDARY) != 0, (b & MotionEvent.BUTTON_TERTIARY) != 0);
+        if (ev.getActionMasked() == MotionEvent.ACTION_SCROLL) keyView.scroll(-ev.getAxisValue(MotionEvent.AXIS_VSCROLL));
+    }
+    void demoKeys() {
+        h.post(() -> {
+            Draw.prefs(this).edit().putBoolean("kvon", true).apply(); eval();
+            h.postDelayed(() -> { if (keyView != null) { keyView.key("Shift", true); keyView.key("W", true); keyView.mouse(true, false, false); } }, 300);
+            h.postDelayed(() -> { if (keyView != null) { keyView.key("Space", true); keyView.scroll(1); } }, 900);
+            h.postDelayed(() -> { if (keyView != null) { keyView.key("W", false); keyView.key("Space", false); keyView.key("Shift", false); keyView.mouse(false, true, false); } }, 1500);
+            h.postDelayed(() -> { if (keyView != null) keyView.mouse(false, false, false); }, 2200);
+        });
+    }
     final BroadcastReceiver pw = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
             if (Intent.ACTION_POWER_CONNECTED.equals(i.getAction())) showCharge(false);
@@ -41,6 +64,7 @@ public class Layers extends AccessibilityService {
         if (!force && !s.getBoolean("chon", true)) return;
         h.post(() -> {
             if (charge != null) { try { getSystemService(WindowManager.class).removeView(charge); } catch (Exception ignored) { } charge = null; }
+        if (keyView != null) { try { getSystemService(WindowManager.class).removeView(keyView); } catch (Exception ignored) { } keyView = null; }
             Charge v = new Charge(this); charge = v;
             WindowManager.LayoutParams lp = new WindowManager.LayoutParams(-1, -1, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
@@ -77,6 +101,11 @@ public class Layers extends AccessibilityService {
         live = this;
         IntentFilter f = new IntentFilter(Intent.ACTION_SCREEN_ON);
         f.addAction(Intent.ACTION_SCREEN_OFF); f.addAction(Intent.ACTION_USER_PRESENT);
+        try {
+            android.accessibilityservice.AccessibilityServiceInfo info = getServiceInfo();
+            info.getClass().getMethod("setMotionEventSources", int.class).invoke(info, android.view.InputDevice.SOURCE_MOUSE);
+            setServiceInfo(info);
+        } catch (Throwable ignored) { }
         registerReceiver(rx, f);
         IntentFilter pf = new IntentFilter(Intent.ACTION_POWER_CONNECTED);
         pf.addAction(Intent.ACTION_POWER_DISCONNECTED); pf.addAction(Intent.ACTION_BATTERY_LOW); pf.addAction(Intent.ACTION_BATTERY_OKAY);
@@ -141,6 +170,19 @@ public class Layers extends AccessibilityService {
                 boolean want = type > 0 && !(type == 3 && saver) && !off && (edit || System.currentTimeMillis() < demo
                     || locked && !bouncer && where != 1 || !locked && home && where != 0);
                 if (want) show(i, type); else hide(i);
+            }
+            boolean kv = s.getBoolean("kvon", false);
+            DisplayMetrics km = getResources().getDisplayMetrics();
+            int kp = s.getInt("kvpos", 0), kw = (int) (km.widthPixels * .6f * s.getInt("kvsize", 100) / 100f);
+            String ksig = kv + "," + kp + "," + kw;
+            if (keyView != null && (!kv || !ksig.equals(keySig))) { try { getSystemService(WindowManager.class).removeView(keyView); } catch (Exception ignored) { } keyView = null; }
+            if (kv && keyView == null) {
+                keySig = ksig; keyView = new KeyView(this);
+                WindowManager.LayoutParams lp = new WindowManager.LayoutParams(kw, kw / 3, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT);
+                lp.gravity = (kp >= 2 ? Gravity.TOP : Gravity.BOTTOM) | (kp == 1 ? Gravity.CENTER_HORIZONTAL : kp == 3 ? Gravity.END : Gravity.START);
+                lp.x = (int) (12 * km.density); lp.y = (int) (kp >= 2 ? 40 * km.density : 60 * km.density);
+                try { getSystemService(WindowManager.class).addView(keyView, lp); } catch (Exception ex) { keyView = null; }
             }
             int sw = s.getInt("snwhere", 2);
             boolean snowOn = s.getBoolean("snon", false) || s.getBoolean("wxon", false);

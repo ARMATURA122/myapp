@@ -186,7 +186,9 @@ public class Island extends NotificationListenerService {
             player.getTransportControls().seekTo(Math.max(0, Math.min(dur, (long) (progress() * dur) + ms)));
         } catch (Exception ignored) { }
     }
+    String lastSig;
     void remove() {
+        lastSig = null;
         h.removeCallbacks(ticker);
         if (view != null) { try { getSystemService(WindowManager.class).removeView(view); } catch (Exception ignored) { } view = null; }
     }
@@ -226,7 +228,7 @@ public class Island extends NotificationListenerService {
     }
     void update() {
         h.post(() -> {
-            remove();
+            h.removeCallbacks(ticker);
             SharedPreferences s = Draw.prefs(this);
             boolean note = System.currentTimeMillis() < noteUntil;
             boolean callMode = call != null && s.getBoolean("iscall", true);
@@ -235,8 +237,8 @@ public class Island extends NotificationListenerService {
             int mode = s.getInt("ismode", 0);
             boolean music = mode != 1 && player != null && (on || open), apps = mode != 0;
             if (live == null || !note && !listMode && !callMode && (!music && !apps && !fake || !fake && !s.getBoolean("isl", false))
-                    || !android.provider.Settings.canDrawOverlays(this)) return;
-            if (!fake && !note && !listMode && !callMode && (s.getBoolean("ishide", true) && landscape() || hiddenFor(Layers.fg))) return;
+                    || !android.provider.Settings.canDrawOverlays(this)) { remove(); return; }
+            if (!fake && !note && !listMode && !callMode && (s.getBoolean("ishide", true) && landscape() || hiddenFor(Layers.fg))) { remove(); return; }
             MediaMetadata m = music && player != null ? player.getMetadata() : null;
             IslandView.Data d = new IslandView.Data();
             d.music = music || fake; d.apps = apps; d.open = open; d.playing = on || fake && player == null;
@@ -281,6 +283,21 @@ public class Island extends NotificationListenerService {
                 d.close = () -> { demoListUntil = 0; listOpen = false; update(); };
                 d.openMsg = mm -> { try { if (mm.intent != null) mm.intent.send(); } catch (Exception ignored) { } listOpen = false; demoListUntil = 0; update(); };
             }
+            // окно пересоздаётся только при изменении данных или настроек, иначе только двигается полоса песни
+            StringBuilder sg = new StringBuilder();
+            sg.append(d.title).append('|').append(d.artist).append('|').append(d.open).append(d.playing).append(d.note).append(d.music).append(d.apps)
+              .append(d.battery).append(d.list == null ? -1 : d.list.size()).append(d.list != null && !d.list.isEmpty() ? d.list.get(0).text : "")
+              .append(d.acts == null ? 0 : d.acts.size()).append(edit).append(note).append(listMode).append(callMode).append(demoL)
+              .append(d.art == null ? 0 : d.art.getGenerationId()).append(IslandView.width(this, open || note || listMode || callMode));
+            for (java.util.Map.Entry<String, ?> en : s.getAll().entrySet()) if (en.getKey().startsWith("is")) sg.append(en.getKey()).append(en.getValue());
+            String sig = sg.toString();
+            if (view != null && sig.equals(lastSig)) {
+                if (view.bar != null) view.bar.set(Math.max(0, d.progress));
+                if (open && d.music && on && s.getBoolean("isprog", true)) h.postDelayed(ticker, 1000);
+                return;
+            }
+            lastSig = sig;
+            IslandView.Root old = view;
             view = IslandView.build(this, d); view.block = edit;
             float dn = getResources().getDisplayMetrics().density;
             WindowManager.LayoutParams lp = new WindowManager.LayoutParams(IslandView.width(this, open || note || listMode || callMode), -2,
@@ -302,6 +319,7 @@ public class Island extends NotificationListenerService {
                 });
             }
             getSystemService(WindowManager.class).addView(view, lp);
+            if (old != null) { try { getSystemService(WindowManager.class).removeView(old); } catch (Exception ignored) { } }
             if (open && d.music && on && s.getBoolean("isprog", true)) h.postDelayed(ticker, 1000);
         });
     }

@@ -32,7 +32,7 @@ public class Main extends Activity {
         try {
             for (String n : getAssets().list("widgets")) {
                 File f = new File(Draw.dir(this), n);
-                if (n.endsWith(".py") && !f.exists()) try (InputStream in = getAssets().open("widgets/" + n)) { Files.copy(in, f.toPath()); }
+                if ((n.endsWith(".py") || n.endsWith(".js") || n.endsWith(".lua")) && !f.exists()) try (InputStream in = getAssets().open("widgets/" + n)) { Files.copy(in, f.toPath()); }
             }
         } catch (Exception e) { toast(e.toString()); }
         WindowManager.LayoutParams wl = getWindow().getAttributes(); wl.preferredRefreshRate = 120f;
@@ -66,9 +66,9 @@ public class Main extends Activity {
         hs = new HorizontalScrollView(this); hs.setHorizontalScrollBarEnabled(false); root.addView(hs, -1, -2);
         int nx = navX; hs.post(() -> hs.scrollTo(nx, 0));
         LinearLayout nav = new LinearLayout(this); nav.setPadding(dp(8), dp(4), dp(8), dp(6)); hs.addView(nav);
-        String[] tn = {"Виджеты", "Символы", "Часы", "Отпечаток", "Островок", "Обои", "Виджеты экрана", "Погода", "Зарядка", "Экран блок.", "Телефон", "Настройки"};
-        int[] tp = {0, 10, 4, 3, 5, 6, 9, 11, 12, 8, 7, 2};
-        Runnable[] ta = {this::home, this::symbols, this::clock, this::finger, this::island, this::wallpapers, this::layers, this::snow, this::charging, this::lock, this::phone, this::settings};
+        String[] tn = {"Виджеты", "Символы", "Часы", "Отпечаток", "Островок", "Обои", "Виджеты экрана", "Погода", "Зарядка", "Клавиши", "Экран блок.", "Телефон", "Настройки"};
+        int[] tp = {0, 10, 4, 3, 5, 6, 9, 11, 12, 13, 8, 7, 2};
+        Runnable[] ta = {this::home, this::symbols, this::clock, this::finger, this::island, this::wallpapers, this::layers, this::snow, this::charging, this::keys, this::lock, this::phone, this::settings};
         for (int i = 0; i < tn.length; i++) {
             TextView t = button(nav, tn[i], p == tp[i] || p == 1 && i == 0, ta[i]);
             t.setTextSize(13); t.setLayoutParams(new LinearLayout.LayoutParams(dp(104), dp(48)));
@@ -134,12 +134,15 @@ public class Main extends Activity {
         }
         label(box, "Добавить своё", 16);
         LinearLayout a = row(box), b = row(box);
-        button(a, "+ Новый код", false, () -> {
-            File f = new File(Draw.dir(this), "my" + System.currentTimeMillis() + ".py");
-            write(f, "def draw(c, t, o):\n    c.circle(200, 200, 60 + 40 * c.sin(t * 2), o['color'])\n");
-            open(f.getName());
-        });
-        button(a, "Импорт .py / GIF", false, () -> pick(1));
+        button(a, "+ Новый код", false, () -> new AlertDialog.Builder(this).setTitle("Язык").setItems(new String[] {"Python", "JavaScript", "Lua"}, (dd, which) -> {
+            String ext = which == 0 ? ".py" : which == 1 ? ".js" : ".lua";
+            String[] tpl = {"def draw(c, t, o):\n    c.circle(200, 200, 60 + 40 * c.sin(t * 2), o['color'])\n    c.text(200, 350, o['text'])\n",
+                "var LOOP = [0, 4];\nfunction draw(c, t, o) {\n  c.circle(200, 200, 60 + 40 * Math.sin(t * 2), o.color);\n  c.text(200, 350, o.text, \"#ffffff\", 28);\n}\n",
+                "LOOP = {0, 4}\nfunction draw(c, t, o)\n  c:circle(200, 200, 60 + 40 * math.sin(t * 2), o.color)\n  c:text(200, 350, o.text, \"#ffffff\", 28)\nend\n"};
+            File f = new File(Draw.dir(this), "my" + System.currentTimeMillis() + ext);
+            write(f, tpl[which]); open(f.getName());
+        }).show());
+        button(a, "Импорт .py .js .lua / GIF", false, () -> pick(1));
         button(b, "Моё фото", false, () -> pick(2));
     }
     void pickGrid(String key, String def, Runnable rebuild) {
@@ -291,12 +294,29 @@ public class Main extends Activity {
         choices("sncolor", new String[] {"Белый", "Голубой", "Розовый", "Золотой", "Своё"}, new String[] {"#ffffff", "#9fd8ff", "#ff9ad5", "#ffd966", null});
         box = main;
     }
+    void keys() {
+        screen(13, "Клавиши и мышь");
+        LinearLayout main = box; box = card("Показ нажатий");
+        label(box, "Показывает нажатые физические клавиши и кнопки мыши (Bluetooth или OTG) поверх экрана, удобно для записи и игр. Нужна служба из «Виджеты экрана».", 13);
+        sw("Показывать клавиши и мышь", "kvon", false, null);
+        label(box, "Какие клавиши", 14); options("kvmode", "Только игровые (WASD, Space, Shift...)", "Все клавиши");
+        label(box, "Положение", 14); options("kvpos", "Снизу слева", "Снизу по центру", "Сверху слева", "Сверху справа");
+        slider(box, "Размер, %", "kvsize", 60, 180, 100);
+        label(box, "Цвет", 14);
+        choices("kvcol", new String[] {"Фиолетовый", "Зелёный", "Красный", "Белый", "Свой"}, new String[] {"#8b5cf6", "#33ff88", "#ff2030", "#ffffff", null});
+        button(box, "Показать пример", true, () -> { if (Layers.live != null) Layers.live.demoKeys(); else toast("Сначала включи службу в «Виджеты экрана»"); });
+        box = main; box = card("Касания пальцем");
+        label(box, "Android не даёт приложениям видеть касания экрана. Для кружков под пальцем включи системный «Показывать касания».", 13);
+        button(box, "Открыть настройки разработчика", false, () -> startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)));
+        box = main;
+    }
     void charging() {
         screen(12, "Зарядка и звонки");
         LinearLayout main = box; box = card("Анимация зарядки");
         label(box, "Появляется поверх экрана при подключении зарядки, в том числе на блокировке. Нужна служба из «Виджеты экрана».", 13);
         sw("Показывать анимацию", "chon", true, null);
-        label(box, "Стиль", 14); options("chstyle", "Кольцо", "Волна", "Разряды");
+        label(box, "Стиль", 14); options("chstyle", "Кольцо", "Волна", "Разряды", "Батарея", "Частицы", "Рамка", "Моя анимация");
+        label(box, "Для стиля «Моя анимация» выбери скрипт:", 13); pickGrid("chscript", "ring.py", this::charging);
         label(box, "Цвет", 14);
         choices("chcol", new String[] {"Зелёный", "Синий", "Красный", "Жёлтый", "Свой"}, new String[] {"#33ff88", "#2f7bff", "#ff2030", "#ffd60a", null});
         slider(box, "Длительность, с", "chsec", 2, 8, 3);
@@ -385,7 +405,7 @@ public class Main extends Activity {
         h.post(tick);
     }
     String[] names() {
-        String[] n = Draw.dir(this).list((d, s) -> s.endsWith(".py") || s.endsWith(".gif") || s.endsWith(".png"));
+        String[] n = Draw.dir(this).list((d, s) -> s.endsWith(".py") || s.endsWith(".gif") || s.endsWith(".png") || s.endsWith(".js") || s.endsWith(".lua"));
         Arrays.sort(n); return n;
     }
     void finger() {
@@ -500,7 +520,7 @@ public class Main extends Activity {
     }
     // подсвечивает выбранный вариант; незнакомое значение означает «Свой»
     void marks(TextView[] b, String key, String[] values) {
-        String def = key.equals("chcol") ? "#33ff88" : key.equals("sncolor") ? "#ffffff" : key.equals("ifc1") ? "#2f7bff" : key.equals("iftx") ? "#ffffff" : key.equals("ifbg") ? "#000000" : key.equals("isbg") ? "#000000" : key.equals("istx") ? "#ffffff" : key.equals("isbd") ? "#55ffffff" : key.equals("ckc1") ? "#ffffff" : key.equals("ckc2") ? "#ff2030" : key.equals("ckbg") ? "#00000000" : !key.startsWith("bk") ? "" : key.endsWith(".gif") ? "#00000000" : "#05070b";
+        String def = key.equals("kvcol") ? "#8b5cf6" : key.equals("chcol") ? "#33ff88" : key.equals("sncolor") ? "#ffffff" : key.equals("ifc1") ? "#2f7bff" : key.equals("iftx") ? "#ffffff" : key.equals("ifbg") ? "#000000" : key.equals("isbg") ? "#000000" : key.equals("istx") ? "#ffffff" : key.equals("isbd") ? "#55ffffff" : key.equals("ckc1") ? "#ffffff" : key.equals("ckc2") ? "#ff2030" : key.equals("ckbg") ? "#00000000" : !key.startsWith("bk") ? "" : key.endsWith(".gif") ? "#00000000" : "#05070b";
         String cur = Draw.prefs(this).getString(key, def);
         int sel = values.length - 1;
         for (int i = 0; i < values.length; i++) if (cur.equalsIgnoreCase(values[i])) sel = i;
@@ -821,6 +841,12 @@ public class Main extends Activity {
         button(box, "Расход батареи в системе", false, () -> startActivity(new Intent(Intent.ACTION_POWER_USAGE_SUMMARY)));
         box = main;
     }
+    String extOf(Uri u) {
+        try (android.database.Cursor q = getContentResolver().query(u, new String[] {android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (q != null && q.moveToFirst()) { String n = q.getString(0).toLowerCase(); if (n.endsWith(".js")) return ".js"; if (n.endsWith(".lua")) return ".lua"; }
+        } catch (Exception ignored) { }
+        return ".py";
+    }
     void pick(int code) { startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType(code == 5 ? "video/*" : code == 2 || code == 4 || code == 6 || code == 7 ? "image/*" : "*/*"), code); }
     @Override protected void onActivityResult(int code, int res, Intent d) {
         if (res != RESULT_OK || d == null) return;
@@ -830,7 +856,7 @@ public class Main extends Activity {
             boolean gif = in.read() == 'G' && in.read() == 'I' && in.read() == 'F';
             in.reset();
             File f = code > 1 ? new File(getFilesDir(), code == 2 ? "photo" : code == 3 ? "font.ttf" : code == 5 ? "wallpaper.mp4" : code == 6 ? "symphoto" : code == 7 ? "islandbg" : "clockphoto")
-                : new File(Draw.dir(this), "import" + System.currentTimeMillis() + (gif ? ".gif" : ".py"));
+                : new File(Draw.dir(this), "import" + System.currentTimeMillis() + (gif ? ".gif" : extOf(u)));
             Files.copy(in, f.toPath(), StandardCopyOption.REPLACE_EXISTING); toast("Добавлено");
         } catch (Exception e) { toast(e.toString()); }
         Draw.refresh(this); if (code == 5) wallpapers(); else if (code == 6) symbols(); else if (code == 7) island(); else if (code > 2) clock(); else home();
