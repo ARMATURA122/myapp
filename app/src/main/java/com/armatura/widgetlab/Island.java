@@ -62,7 +62,7 @@ public class Island extends NotificationListenerService {
         if (m.title.isEmpty() && m.text.isEmpty()) return;
         for (int i = msgs.size() - 1; i >= 0; i--) if (msgs.get(i).key.equals(m.key)) msgs.remove(i);
         msgs.add(0, m); while (msgs.size() > 30) msgs.remove(msgs.size() - 1);
-        if (s.getBoolean("isnotifdnd", true)) {
+        if (s.getBoolean("isnotifdnd", false)) {
             boolean dnd = getSystemService(NotificationManager.class).getCurrentInterruptionFilter() > NotificationManager.INTERRUPTION_FILTER_ALL;
             if (!dnd && !hiddenFor(Layers.fg)) { update(); return; }
         }
@@ -106,6 +106,7 @@ public class Island extends NotificationListenerService {
     boolean hiddenFor(String pkg) {
         if (pkg == null || pkg.isEmpty()) return false;
         SharedPreferences s = Draw.prefs(this);
+        if (pkg.startsWith("com.nvidia.geforcenow") && s.getBoolean("ishidegames", true)) return true;
         if (("," + s.getString("ishideapps", "") + ",").contains("," + pkg + ",")) return true;
         if (!s.getBoolean("ishidegames", true)) return false;
         try { ApplicationInfo ai = getPackageManager().getApplicationInfo(pkg, 0); return ai.category == ApplicationInfo.CATEGORY_GAME || (ai.flags & ApplicationInfo.FLAG_IS_GAME) != 0; }

@@ -42,7 +42,7 @@ public class Main extends Activity {
                 if (md.getPhysicalWidth() == cur.getPhysicalWidth() && md.getPhysicalHeight() == cur.getPhysicalHeight() && md.getRefreshRate() > best.getRefreshRate()) best = md;
             wl.preferredDisplayModeId = best.getModeId();
         } catch (Exception ignored) { } getWindow().setAttributes(wl);
-        Draw.refresh(this);
+        Draw.refresh(this); rebind();
         if (getIntent().getBooleanExtra("clock", false)) clock(); else if (getIntent().getBooleanExtra("phone", false)) phone(); else home();
     }
     int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
@@ -296,18 +296,28 @@ public class Main extends Activity {
     }
     void keys() {
         screen(13, "Клавиши и мышь");
-        LinearLayout main = box; box = card("Показ нажатий");
-        label(box, "Показывает нажатые физические клавиши и кнопки мыши (Bluetooth или OTG) поверх экрана, удобно для записи и игр. Нужна служба из «Виджеты экрана».", 13);
-        sw("Показывать клавиши и мышь", "kvon", false, null);
+        LinearLayout main = box; box = card("Клавиши");
+        label(box, "Показывает нажатые клавиши и кнопки мыши (Bluetooth или OTG) поверх экрана. Нужна служба из «Виджеты экрана».", 13);
+        sw("Показывать клавиши", "kvon", false, null);
         label(box, "Какие клавиши", 14); options("kvmode", "Только игровые (WASD, Space, Shift...)", "Все клавиши");
-        label(box, "Положение", 14); options("kvpos", "Снизу слева", "Снизу по центру", "Сверху слева", "Сверху справа");
-        slider(box, "Размер, %", "kvsize", 60, 180, 100);
+        slider(box, "Размер, % ширины", "kvsize", 20, 120, 60);
         label(box, "Цвет", 14);
         choices("kvcol", new String[] {"Фиолетовый", "Зелёный", "Красный", "Белый", "Свой"}, new String[] {"#8b5cf6", "#33ff88", "#ff2030", "#ffffff", null});
-        button(box, "Показать пример", true, () -> { if (Layers.live != null) Layers.live.demoKeys(); else toast("Сначала включи службу в «Виджеты экрана»"); });
-        box = main; box = card("Касания пальцем");
-        label(box, "Android не даёт приложениям видеть касания экрана. Для кружков под пальцем включи системный «Показывать касания».", 13);
-        button(box, "Открыть настройки разработчика", false, () -> startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)));
+        box = main; box = card("Мышь");
+        sw("Показывать мышь", "msvon", false, null);
+        slider(box, "Размер, % ширины", "mssize", 5, 40, 12);
+        label(box, "Цвет", 14);
+        choices("mscol", new String[] {"Фиолетовый", "Зелёный", "Красный", "Белый", "Свой"}, new String[] {"#8b5cf6", "#33ff88", "#ff2030", "#ffffff", null});
+        box = main; box = card("Макет");
+        label(box, "Клавиши и мышь двигаются отдельно. Для горизонтального экрана нажми кнопку ниже, поверни телефон и расставь их заново: положение запоминается отдельно.", 13);
+        button(box, "Режим макета: двигать клавиши и мышь", true, () -> {
+            if (Layers.live == null) { toast("Сначала включи службу в «Виджеты экрана»"); return; }
+            Layers.live.startKeyEdit();
+            startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        });
+        button(box, "Показать пример", false, () -> { if (Layers.live != null) Layers.live.demoKeys(); else toast("Сначала включи службу в «Виджеты экрана»"); });
+        box = main; box = card("GeForce NOW");
+        label(box, "Если приложение захватывает клавиатуру или мышь, нажатия могут не показываться. Островок в GeForce NOW прячется сам, а сообщения всё равно приходят.", 13);
         box = main;
     }
     void charging() {
@@ -520,7 +530,7 @@ public class Main extends Activity {
     }
     // подсвечивает выбранный вариант; незнакомое значение означает «Свой»
     void marks(TextView[] b, String key, String[] values) {
-        String def = key.equals("kvcol") ? "#8b5cf6" : key.equals("chcol") ? "#33ff88" : key.equals("sncolor") ? "#ffffff" : key.equals("ifc1") ? "#2f7bff" : key.equals("iftx") ? "#ffffff" : key.equals("ifbg") ? "#000000" : key.equals("isbg") ? "#000000" : key.equals("istx") ? "#ffffff" : key.equals("isbd") ? "#55ffffff" : key.equals("ckc1") ? "#ffffff" : key.equals("ckc2") ? "#ff2030" : key.equals("ckbg") ? "#00000000" : !key.startsWith("bk") ? "" : key.endsWith(".gif") ? "#00000000" : "#05070b";
+        String def = key.equals("mscol") ? "#8b5cf6" : key.equals("kvcol") ? "#8b5cf6" : key.equals("chcol") ? "#33ff88" : key.equals("sncolor") ? "#ffffff" : key.equals("ifc1") ? "#2f7bff" : key.equals("iftx") ? "#ffffff" : key.equals("ifbg") ? "#000000" : key.equals("isbg") ? "#000000" : key.equals("istx") ? "#ffffff" : key.equals("isbd") ? "#55ffffff" : key.equals("ckc1") ? "#ffffff" : key.equals("ckc2") ? "#ff2030" : key.equals("ckbg") ? "#00000000" : !key.startsWith("bk") ? "" : key.endsWith(".gif") ? "#00000000" : "#05070b";
         String cur = Draw.prefs(this).getString(key, def);
         int sel = values.length - 1;
         for (int i = 0; i < values.length; i++) if (cur.equalsIgnoreCase(values[i])) sel = i;
@@ -712,6 +722,12 @@ public class Main extends Activity {
         Switch w = new Switch(this); w.setText(title); w.setTextColor(Color.WHITE); w.setChecked(Draw.prefs(this).getBoolean(key, def)); box.addView(w, -1, dp(50));
         w.setOnCheckedChangeListener((v, on) -> { Draw.prefs(this).edit().putBoolean(key, on).apply(); if (extra != null) extra.run(); Draw.refresh(this); });
     }
+    // после обновления приложения система иногда не подключает доступ к уведомлениям, поэтому просим подключить его заново
+    void rebind() {
+        String en = android.provider.Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
+        if (en != null && en.contains(getPackageName()) && Island.live == null)
+            android.service.notification.NotificationListenerService.requestRebind(new ComponentName(this, Island.class));
+    }
     void island() {
         screen(5, "Островок");
         SharedPreferences p = Draw.prefs(this);
@@ -724,7 +740,13 @@ public class Main extends Activity {
         label(box, "Список сообщений: так он выглядит. Долгое нажатие на островок или нажатие на всплывшее сообщение открывает его.", 13);
         FrameLayout prev3 = new FrameLayout(this); prev3.setBackground(shape(0xFF0A0612, 0xFF3A2757)); prev3.setPadding(0, dp(14), 0, dp(14));
         box.addView(prev3, -1, dp(320));
+        TextView stat = label(box, "", 13);
+        Runnable chk = () -> stat.setText("Доступ к уведомлениям: " + (Island.live != null ? "работает" : "не подключён (выключи и включи доступ)")
+            + "\nПоверх приложений: " + (android.provider.Settings.canDrawOverlays(this) ? "разрешено" : "нет")
+            + "\nПоказ сообщений: " + (p.getBoolean("isnotif", false) ? "включён" : "выключен"));
+        rebind();
         tick = () -> {
+            chk.run();
             IslandView.Data d = new IslandView.Data();
             d.music = true; d.open = previewOpen; d.playing = true; d.title = "Название трека"; d.artist = "Исполнитель"; d.progress = .4f;
             d.battery = p.getBoolean("ishp", false) ? 80 : -1; d.apps = p.getInt("ismode", 0) != 0; d.toggle = () -> previewOpen = !previewOpen;
@@ -760,7 +782,7 @@ public class Main extends Activity {
         box = main; box = card("Сообщения в островке");
         label(box, "Приходят даже в режиме «Не беспокоить» и в играх. Положение и вид те же, что у островка.", 13);
         sw("Показывать сообщения", "isnotif", false, null);
-        sw("Только при «Не беспокоить» или в играх", "isnotifdnd", true, null);
+        sw("Только при «Не беспокоить» или в играх", "isnotifdnd", false, null);
         slider(box, "Сколько секунд", "isnotifsec", 2, 10, 5);
         button(box, "От каких приложений (пусто = все)", false, () -> chooseApps("isnotifapps", 40, "Приложения для сообщений"));
         box = main; box = card("Кнопки и содержимое");
