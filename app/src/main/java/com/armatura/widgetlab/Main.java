@@ -66,9 +66,9 @@ public class Main extends Activity {
         hs = new HorizontalScrollView(this); hs.setHorizontalScrollBarEnabled(false); root.addView(hs, -1, -2);
         int nx = navX; hs.post(() -> hs.scrollTo(nx, 0));
         LinearLayout nav = new LinearLayout(this); nav.setPadding(dp(8), dp(4), dp(8), dp(6)); hs.addView(nav);
-        String[] tn = {"Виджеты", "Символы", "Часы", "Отпечаток", "Островок", "Обои", "Виджеты экрана", "Погода", "Зарядка", "Клавиши", "Экран блок.", "Телефон", "Настройки"};
-        int[] tp = {0, 10, 4, 3, 5, 6, 9, 11, 12, 13, 8, 7, 2};
-        Runnable[] ta = {this::home, this::symbols, this::clock, this::finger, this::island, this::wallpapers, this::layers, this::snow, this::charging, this::keys, this::lock, this::phone, this::settings};
+        String[] tn = {"Виджеты", "Символы", "Часы", "Отпечаток", "Островок", "Обои", "Виджеты экрана", "Погода", "Зарядка", "Экран блок.", "Телефон", "Настройки"};
+        int[] tp = {0, 10, 4, 3, 5, 6, 9, 11, 12, 8, 7, 2};
+        Runnable[] ta = {this::home, this::symbols, this::clock, this::finger, this::island, this::wallpapers, this::layers, this::snow, this::charging, this::lock, this::phone, this::settings};
         for (int i = 0; i < tn.length; i++) {
             TextView t = button(nav, tn[i], p == tp[i] || p == 1 && i == 0, ta[i]);
             t.setTextSize(13); t.setLayoutParams(new LinearLayout.LayoutParams(dp(104), dp(48)));
@@ -292,32 +292,6 @@ public class Main extends Activity {
         slider(box, "Непрозрачность, %", "snopacity", 20, 100, 85);
         label(box, "Цвет", 14);
         choices("sncolor", new String[] {"Белый", "Голубой", "Розовый", "Золотой", "Своё"}, new String[] {"#ffffff", "#9fd8ff", "#ff9ad5", "#ffd966", null});
-        box = main;
-    }
-    void keys() {
-        screen(13, "Клавиши и мышь");
-        LinearLayout main = box; box = card("Клавиши");
-        label(box, "Показывает нажатые клавиши и кнопки мыши (Bluetooth или OTG) поверх экрана. Нужна служба из «Виджеты экрана».", 13);
-        sw("Показывать клавиши", "kvon", false, null);
-        label(box, "Какие клавиши", 14); options("kvmode", "Только игровые (WASD, Space, Shift...)", "Все клавиши");
-        slider(box, "Размер, % ширины", "kvsize", 20, 120, 60);
-        label(box, "Цвет", 14);
-        choices("kvcol", new String[] {"Фиолетовый", "Зелёный", "Красный", "Белый", "Свой"}, new String[] {"#8b5cf6", "#33ff88", "#ff2030", "#ffffff", null});
-        box = main; box = card("Мышь");
-        sw("Показывать мышь", "msvon", false, null);
-        slider(box, "Размер, % ширины", "mssize", 5, 40, 12);
-        label(box, "Цвет", 14);
-        choices("mscol", new String[] {"Фиолетовый", "Зелёный", "Красный", "Белый", "Свой"}, new String[] {"#8b5cf6", "#33ff88", "#ff2030", "#ffffff", null});
-        box = main; box = card("Макет");
-        label(box, "Клавиши и мышь двигаются отдельно. Для горизонтального экрана нажми кнопку ниже, поверни телефон и расставь их заново: положение запоминается отдельно.", 13);
-        button(box, "Режим макета: двигать клавиши и мышь", true, () -> {
-            if (Layers.live == null) { toast("Сначала включи службу в «Виджеты экрана»"); return; }
-            Layers.live.startKeyEdit();
-            startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        });
-        button(box, "Показать пример", false, () -> { if (Layers.live != null) Layers.live.demoKeys(); else toast("Сначала включи службу в «Виджеты экрана»"); });
-        box = main; box = card("GeForce NOW");
-        label(box, "Если приложение захватывает клавиатуру или мышь, нажатия могут не показываться. Островок в GeForce NOW прячется сам, а сообщения всё равно приходят.", 13);
         box = main;
     }
     void charging() {

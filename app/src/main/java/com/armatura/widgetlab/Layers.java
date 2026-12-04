@@ -180,11 +180,6 @@ public class Layers extends AccessibilityService {
         live = this;
         IntentFilter f = new IntentFilter(Intent.ACTION_SCREEN_ON);
         f.addAction(Intent.ACTION_SCREEN_OFF); f.addAction(Intent.ACTION_USER_PRESENT);
-        try {
-            android.accessibilityservice.AccessibilityServiceInfo info = getServiceInfo();
-            info.getClass().getMethod("setMotionEventSources", int.class).invoke(info, android.view.InputDevice.SOURCE_MOUSE);
-            setServiceInfo(info);
-        } catch (Throwable ignored) { }
         registerReceiver(rx, f);
         IntentFilter pf = new IntentFilter(Intent.ACTION_POWER_CONNECTED);
         pf.addAction(Intent.ACTION_POWER_DISCONNECTED); pf.addAction(Intent.ACTION_BATTERY_LOW); pf.addAction(Intent.ACTION_BATTERY_OKAY);
@@ -254,7 +249,6 @@ public class Layers extends AccessibilityService {
                     || locked && !bouncer && where != 1 || !locked && home && where != 0);
                 if (want) show(i, type); else hide(i);
             }
-            syncKeys(s);
             int sw = s.getInt("snwhere", 2);
             boolean snowOn = s.getBoolean("snon", false) || s.getBoolean("wxon", false);
             if (snowOn && snow == null) {
