@@ -114,11 +114,15 @@ class IslandView {
     static int dp(float den, float v) { return (int) (v * den); }
     static int width(Context c, boolean open) {
         SharedPreferences s = Draw.prefs(c);
-        return dp(c.getResources().getDisplayMetrics().density * s.getInt("isscale", 100) / 100f, s.getInt("isw", 180) + (open ? 140 : 0));
+        return dp(c.getResources().getDisplayMetrics().density * Draw.gk(c, "isscale", 100) / 100f, Draw.gk(c, "isw", 180) + (open ? 140 : 0));
+    }
+    // окошко сообщений, звонков и списка имеет свои размер и ширину
+    static int widthMsg(Context c) {
+        return dp(c.getResources().getDisplayMetrics().density * Draw.gk(c, "nsscale", 100) / 100f, Draw.gk(c, "nsw", 320));
     }
     static Root build(Context c, Data d) {
         SharedPreferences s = Draw.prefs(c);
-        float den = c.getResources().getDisplayMetrics().density * s.getInt("isscale", 100) / 100f;
+        float den = c.getResources().getDisplayMetrics().density * Draw.gk(c, d.note || d.list != null ? "nsscale" : "isscale", 100) / 100f;
         int tx = Color.parseColor(s.getString("istx", "#ffffff")), rad = dp(den, s.getInt("isr", 26));
         Root v = new Root(c); v.setOrientation(LinearLayout.VERTICAL); v.setPadding(dp(den, 10), dp(den, 5), dp(den, 10), dp(den, 5));
         GradientDrawable base = new GradientDrawable(); int fill = Color.parseColor(s.getString("isbg", "#000000"));

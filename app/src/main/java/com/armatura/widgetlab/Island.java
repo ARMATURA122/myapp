@@ -24,7 +24,7 @@ public class Island extends NotificationListenerService {
     final Handler h = new Handler(Looper.getMainLooper());
     MediaSessionManager sessions; MediaController player; IslandView.Root view; View pill;
     boolean open, edit; long demoUntil, noteUntil; int hp = -1;
-    String noteTitle, noteText; Bitmap noteIcon; PendingIntent noteIntent; boolean noteOpen, listOpen, callIncoming; IslandView.Msg call; java.util.List<Notification.Action> callActs = new java.util.ArrayList<>(); long listUntil, demoListUntil;
+    String noteTitle, noteText; Bitmap noteIcon; PendingIntent noteIntent; boolean noteOpen, listOpen, callIncoming, editMsg; IslandView.Msg call; java.util.List<Notification.Action> callActs = new java.util.ArrayList<>(); long listUntil, demoListUntil;
     final java.util.ArrayList<IslandView.Msg> msgs = new java.util.ArrayList<>(), demoMsgs = new java.util.ArrayList<>();
     IslandView.Msg msg(StatusBarNotification sbn) {
         Notification n = sbn.getNotification(); IslandView.Msg m = new IslandView.Msg();
@@ -267,12 +267,13 @@ public class Island extends NotificationListenerService {
     void startEdit() {
         edit = true;
         LinearLayout row = new LinearLayout(this); row.setBackgroundColor(0xEE1A1126); row.setPadding(24, 12, 24, 12);
-        for (String t : new String[] {"−", "+", "Готово"}) {
+        for (String t : new String[] {"−", "+", "Сообщение", "Готово"}) {
             TextView b = new TextView(this); b.setText(t); b.setTextColor(Color.WHITE); b.setTextSize(22); b.setPadding(36, 12, 36, 12);
             b.setOnClickListener(v -> {
-                if (t.equals("Готово")) { edit = false; if (pill != null) { getSystemService(WindowManager.class).removeView(pill); pill = null; } update(); return; }
-                int cur = Draw.prefs(this).getInt("isscale", 100);
-                Draw.prefs(this).edit().putInt("isscale", Math.max(50, Math.min(200, cur + (t.equals("+") ? 10 : -10)))).apply(); update();
+                if (t.equals("Сообщение")) { editMsg = !editMsg; update(); return; }
+                if (t.equals("Готово")) { edit = false; editMsg = false; if (pill != null) { getSystemService(WindowManager.class).removeView(pill); pill = null; } update(); return; }
+                String sk = editMsg ? "nsscale" : "isscale"; int cur = Draw.gk(this, sk, 100);
+                Draw.prefs(this).edit().putInt(Draw.k(this, sk), Math.max(50, Math.min(200, cur + (t.equals("+") ? 10 : -10)))).apply(); update();
             });
             row.addView(b);
         }
@@ -290,6 +291,7 @@ public class Island extends NotificationListenerService {
             boolean note = System.currentTimeMillis() < noteUntil;
             boolean callMode = call != null && s.getBoolean("iscall", true);
             boolean demoL = System.currentTimeMillis() < demoListUntil, listMode = !callMode && (demoL || listOpen && !msgs.isEmpty());
+            boolean msgView = note || listMode || callMode || edit && editMsg;
             boolean fake = edit || System.currentTimeMillis() < demoUntil, on = player != null && playing(player);
             int mode = s.getInt("ismode", 0);
             boolean music = mode != 1 && player != null && (on || open), apps = mode != 0;
@@ -333,6 +335,10 @@ public class Island extends NotificationListenerService {
                     d.actRuns.add(() -> { try { if (act.actionIntent != null) act.actionIntent.send(); } catch (Exception ignored) { } });
                 }
             }
+            if (edit && editMsg && !note && !listMode && !callMode) {
+                d.note = true; d.music = false; d.apps = false; d.open = true; d.title = "Telegram · Алекс"; d.artist = "Так будет выглядеть сообщение";
+                d.art = BitmapFactory.decodeResource(getResources(), R.drawable.icon);
+            }
             d.longPress = () -> { if (!msgs.isEmpty()) openList(); };
             if (listMode) {
                 d.list = new java.util.ArrayList<>(demoL ? demoMsgs : msgs); d.open = true; d.music = false; d.apps = false;
@@ -345,8 +351,8 @@ public class Island extends NotificationListenerService {
             sg.append(d.title).append('|').append(d.artist).append('|').append(d.open).append(d.playing).append(d.note).append(d.music).append(d.apps)
               .append(d.battery).append(d.list == null ? -1 : d.list.size()).append(d.list != null && !d.list.isEmpty() ? d.list.get(0).text : "")
               .append(d.acts == null ? 0 : d.acts.size()).append(edit).append(note).append(listMode).append(callMode).append(demoL)
-              .append(d.art == null ? 0 : d.art.getGenerationId()).append(IslandView.width(this, open || note || listMode || callMode));
-            for (java.util.Map.Entry<String, ?> en : s.getAll().entrySet()) if (en.getKey().startsWith("is")) sg.append(en.getKey()).append(en.getValue());
+              .append(d.art == null ? 0 : d.art.getGenerationId()).append(msgView).append(msgView ? IslandView.widthMsg(this) : IslandView.width(this, open));
+            for (java.util.Map.Entry<String, ?> en : s.getAll().entrySet()) if (en.getKey().startsWith("is") || en.getKey().startsWith("ns")) sg.append(en.getKey()).append(en.getValue());
             String sig = sg.toString();
             if (view != null && sig.equals(lastSig)) {
                 if (view.bar != null) view.bar.set(Math.max(0, d.progress));
@@ -357,11 +363,15 @@ public class Island extends NotificationListenerService {
             IslandView.Root old = view;
             view = IslandView.build(this, d); view.block = edit;
             float dn = getResources().getDisplayMetrics().density;
-            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(IslandView.width(this, open || note || listMode || callMode), -2,
+            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(msgView ? IslandView.widthMsg(this) : IslandView.width(this, open), -2,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT);
             lp.gravity = (s.getInt("ispos", 0) == 0 ? Gravity.TOP : Gravity.BOTTOM) | Gravity.CENTER_HORIZONTAL;
-            lp.preferredRefreshRate = 120f; lp.y = (int) (s.getInt(Draw.k(this, "isy"), s.getInt("isy", 4)) * dn); lp.x = (int) (s.getInt(Draw.k(this, "isx"), s.getInt("isx", 0)) * dn);
+            lp.preferredRefreshRate = 120f;
+            int px = s.getInt(Draw.k(this, "isx"), s.getInt("isx", 0)), py = s.getInt(Draw.k(this, "isy"), s.getInt("isy", 4));
+            if (msgView) { px = s.getInt(Draw.k(this, "nsx"), s.getInt("nsx", px)); py = s.getInt(Draw.k(this, "nsy"), s.getInt("nsy", py)); }
+            String pb = msgView ? "ns" : "is";
+            lp.y = (int) (py * dn); lp.x = (int) (px * dn);
             if (edit) {
                 int sign = s.getInt("ispos", 0) == 0 ? 1 : -1; float[] o = new float[2];
                 view.setOnTouchListener((vw, ev) -> {
@@ -370,7 +380,7 @@ public class Island extends NotificationListenerService {
                         lp.x = (int) (ev.getRawX() - o[0]); lp.y = (int) (sign * (ev.getRawY() - o[1]));
                         getSystemService(WindowManager.class).updateViewLayout(view, lp);
                     } else if (ev.getAction() == MotionEvent.ACTION_UP) {
-                        s.edit().putInt(Draw.k(this, "isx"), Math.round(lp.x / dn)).putInt(Draw.k(this, "isy"), Math.max(0, Math.round(lp.y / dn))).apply();
+                        s.edit().putInt(Draw.k(this, pb + "x"), Math.round(lp.x / dn)).putInt(Draw.k(this, pb + "y"), Math.max(0, Math.round(lp.y / dn))).apply();
                     }
                     return true;
                 });

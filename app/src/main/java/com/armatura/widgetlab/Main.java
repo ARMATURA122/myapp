@@ -743,9 +743,9 @@ public class Main extends Activity {
             String[][] sm = {{"Telegram", "Дарья", "Ты где? Уже все собрались, ждём только тебя"}, {"Discord", "Игровой чат · Макс", "Заходим в катку через 5 минут, не опаздывай"}, {"monobank", "Покупка", "−249,00 ₴ · Сільпо · Баланс 4 120,50 ₴"}};
             for (String[] r : sm) { IslandView.Msg m = new IslandView.Msg(); m.app = r[0]; m.title = r[1]; m.text = r[2]; m.icon = ico; l.list.add(m); }
             prev3.removeAllViews();
-            prev3.addView(IslandView.build(this, l), new FrameLayout.LayoutParams(IslandView.width(this, true), -2, Gravity.CENTER_HORIZONTAL | Gravity.TOP));
+            prev3.addView(IslandView.build(this, l), new FrameLayout.LayoutParams(IslandView.widthMsg(this), -2, Gravity.CENTER_HORIZONTAL | Gravity.TOP));
             prev2.removeAllViews();
-            prev2.addView(IslandView.build(this, n), new FrameLayout.LayoutParams(IslandView.width(this, true), -2, Gravity.CENTER_HORIZONTAL | Gravity.TOP));
+            prev2.addView(IslandView.build(this, n), new FrameLayout.LayoutParams(IslandView.widthMsg(this), -2, Gravity.CENTER_HORIZONTAL | Gravity.TOP));
             prev.removeAllViews();
             prev.addView(IslandView.build(this, d), new FrameLayout.LayoutParams(IslandView.width(this, previewOpen), -2, Gravity.CENTER_HORIZONTAL | Gravity.TOP));
             if (page == 5 && prev.isAttachedToWindow()) h.postDelayed(tick, 600);
@@ -768,6 +768,8 @@ public class Main extends Activity {
         sw("Показывать сообщения", "isnotif", false, null);
         sw("Только при «Не беспокоить» или в играх", "isnotifdnd", false, null);
         slider(box, "Сколько секунд", "isnotifsec", 2, 10, 5);
+        slider(box, "Размер окошка сообщений, %", "nsscale", 50, 200, 100);
+        slider(box, "Ширина окошка сообщений", "nsw", 150, 400, 320);
         button(box, "От каких приложений (пусто = все)", false, () -> chooseApps("isnotifapps", 40, "Приложения для сообщений"));
         box = main; box = card("Низкий заряд");
         sw("Предупреждать о низком заряде", "lowon", true, null);
@@ -780,7 +782,6 @@ public class Main extends Activity {
         sw("Показывать события Steam", "stm", true, null);
         sw("Достижения", "stmach", true, null); sw("Новые предметы и обмены", "stmitem", true, null);
         sw("Друг зашёл в игру", "stmgame", true, null); sw("Синхронизация (часы, Steam Guard)", "stmsync", true, null);
-        sw("Показывать, когда я зашёл в игру и вышел из неё", "gamelaunch", true, null);
         label(box, "Игры определяются по категории приложения (нужна служба из «Виджеты экрана»). Остальные добавь в «Ещё приложения, где прятать».", 13);
         box = main; box = card("Кнопки и содержимое");
         String[] ids = {"back", "prev", "play", "next", "fwd", "open"}, names = {"Назад на 10 с", "Предыдущий трек", "Пауза / пуск", "Следующий трек", "Вперёд на 10 с", "Открыть плеер"};
@@ -819,7 +820,7 @@ public class Main extends Activity {
         label(box, "Сверху или снизу", 14); options("ispos", "Сверху", "Снизу");
         slider(box, "Отступ", "isy", 0, 600, 4);
         slider(box, "Сдвиг влево / вправо", "isx", -400, 400, 0);
-        label(box, "Горизонтальный экран: выключи «Прятать в горизонтальном режиме», нажми «Режим макета», поверни телефон и двигай островок. Положение запоминается отдельно.", 13);
+        label(box, "Горизонтальный экран: выключи «Прятать в горизонтальном режиме», нажми «Режим макета», поверни телефон и двигай островок. На панели кнопка «Сообщение» переключает между островком и окошком сообщений: у каждого свои положение и размер, отдельно для вертикального и горизонтального экрана.", 13);
         button(box, "Режим макета: двигать островок", true, () -> {
             if (Island.live == null) { toast("Сначала дай доступ к уведомлениям"); return; }
             Island.live.startEdit();

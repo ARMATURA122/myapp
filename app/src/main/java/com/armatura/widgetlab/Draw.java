@@ -12,6 +12,7 @@ class Draw {
     // размеры и положение для обычного и перевёрнутого экрана хранятся отдельно (ключ с буквой L)
     static int[] screen(Context c) { Point p = new Point(); c.getSystemService(WindowManager.class).getDefaultDisplay().getRealSize(p); return new int[] {p.x, p.y}; }
     static boolean land(Context c) { int[] s = screen(c); return s[0] > s[1]; }
+    static int gk(Context c, String base, int def) { SharedPreferences s = prefs(c); return s.getInt(k(c, base), s.getInt(base, def)); }
     static String k(Context c, String base) { return land(c) ? base + "L" : base; }
     // экономия батареи: включена системная или заряд ниже порога без зарядки
     static boolean saver(Context c) {

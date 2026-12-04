@@ -9,6 +9,7 @@ class Weather {
     // 0 снег, 1 дождь, 2 ночь (луна и звёзды), 3 гроза, -1 ничего
     static int effect(Context c) {
         SharedPreferences s = Draw.prefs(c);
+        if (code < 0 && s.contains("wxcode")) { code = s.getInt("wxcode", -1); day = s.getInt("wxday", 1); last = s.getLong("wxat", 0); }
         if (s.getBoolean("wxon", false)) {
             int f = s.getInt("wxforce", 0);
             if (f > 0) return f - 1;
@@ -68,6 +69,7 @@ class Weather {
                 JSONObject cur = new JSONObject(new String(Main.get("https://api.open-meteo.com/v1/forecast?latitude=" + p[0] + "&longitude=" + p[1]
                     + "&current=weather_code,is_day,temperature_2m"), "UTF-8")).getJSONObject("current");
                 code = cur.getInt("weather_code"); day = cur.getInt("is_day"); last = System.currentTimeMillis();
+                s.edit().putInt("wxcode", code).putInt("wxday", day).putLong("wxat", last).apply();
                 info = p[2] + ": " + Math.round(cur.getDouble("temperature_2m")) + "° · " + name(code) + (day == 1 ? " · день" : " · ночь");
             } catch (Exception e) { info = "Не вышло найти город или погоду: " + e.getMessage(); }
             busy = false;

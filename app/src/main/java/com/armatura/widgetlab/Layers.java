@@ -139,7 +139,7 @@ public class Layers extends AccessibilityService {
     void setFg(String pk) {
         if (pk.equals(fg)) return;
         String old = fg; fg = pk;
-        if (Island.live != null) { Island.live.update(); Island.live.fgChanged(old, pk); }
+        if (Island.live != null) Island.live.update();
     }
     View chPill;
     View makePill(Runnable minus, Runnable plus, Runnable done) {
@@ -297,7 +297,7 @@ public class Layers extends AccessibilityService {
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
                     | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED, PixelFormat.TRANSLUCENT);
                 lp.preferredRefreshRate = 120f;
-                try { getSystemService(WindowManager.class).addView(snow, lp); } catch (Exception ex) { snow = null; }
+                try { getSystemService(WindowManager.class).addView(snow, lp); for (int q = 0; q < N; q++) keys[q] = null; h.post(this::eval); } catch (Exception ex) { snow = null; }
             } else if (!snowOn && snow != null) {
                 try { getSystemService(WindowManager.class).removeView(snow); } catch (Exception ignored) { }
                 snow = null;
