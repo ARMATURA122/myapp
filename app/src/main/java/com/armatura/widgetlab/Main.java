@@ -280,8 +280,13 @@ public class Main extends Activity {
         EditText city = field(p.getString("wxcity", "Київ"));
         TextView st = label(box, Weather.info, 13);
         button(box, "Найти город и проверить погоду", true, () -> {
-            p.edit().putString("wxcity", city.getText().toString().trim()).apply(); st.setText("Ищу...");
+            p.edit().putString("wxcity", city.getText().toString().trim()).putBoolean("wxgeo", false).apply(); st.setText("Ищу...");
             Weather.refresh(this, true, r -> h.post(() -> st.setText(r)));
+        });
+        button(box, "Определить по геолокации", false, () -> {
+            if (checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                requestPermissions(new String[] {android.Manifest.permission.ACCESS_COARSE_LOCATION}, 2);
+            else { st.setText("Определяю..."); Weather.locate(this, r -> h.post(() -> st.setText(r))); }
         });
         label(box, "Показать эффект вручную (для проверки)", 14); options("wxforce", "Авто", "Снег", "Дождь", "Ночь", "Гроза");
         box = main; box = card("Настройка");
@@ -299,11 +304,13 @@ public class Main extends Activity {
         LinearLayout main = box; box = card("Анимация зарядки");
         label(box, "Появляется поверх экрана при подключении зарядки, в том числе на блокировке. Нужна служба из «Виджеты экрана».", 13);
         sw("Показывать анимацию", "chon", true, null);
+        sw("Скорость зарядки и время до полной", "chinfo", true, null);
         label(box, "Стиль", 14); options("chstyle", "Кольцо", "Волна", "Разряды", "Батарея", "Частицы", "Рамка", "Моя анимация");
         label(box, "Для стиля «Моя анимация» выбери скрипт:", 13); pickGrid("chscript", "ring.py", this::charging);
         label(box, "Цвет", 14);
         choices("chcol", new String[] {"Зелёный", "Синий", "Красный", "Жёлтый", "Свой"}, new String[] {"#33ff88", "#2f7bff", "#ff2030", "#ffd60a", null});
         slider(box, "Длительность, с", "chsec", 2, 8, 3);
+        button(box, "Режим макета: двигать анимацию зарядки", false, () -> { if (Layers.live != null) Layers.live.startChargeEdit(); else toast("Сначала включи службу в «Виджеты экрана»"); });
         button(box, "Показать пример", true, () -> { if (Layers.live != null) Layers.live.showCharge(true); else toast("Сначала включи службу в «Виджеты экрана»"); });
         box = main; box = card("В островке");
         sw("Зарядка в островке", "ischarge", true, null);
@@ -697,6 +704,9 @@ public class Main extends Activity {
         w.setOnCheckedChangeListener((v, on) -> { Draw.prefs(this).edit().putBoolean(key, on).apply(); if (extra != null) extra.run(); Draw.refresh(this); });
     }
     // после обновления приложения система иногда не подключает доступ к уведомлениям, поэтому просим подключить его заново
+    @Override public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
+        if (code == 2 && res.length > 0 && res[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) Weather.locate(this, r -> h.post(() -> toast(r)));
+    }
     void rebind() {
         String en = android.provider.Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
         if (en != null && en.contains(getPackageName()) && Island.live == null)
@@ -759,6 +769,19 @@ public class Main extends Activity {
         sw("Только при «Не беспокоить» или в играх", "isnotifdnd", false, null);
         slider(box, "Сколько секунд", "isnotifsec", 2, 10, 5);
         button(box, "От каких приложений (пусто = все)", false, () -> chooseApps("isnotifapps", 40, "Приложения для сообщений"));
+        box = main; box = card("Низкий заряд");
+        sw("Предупреждать о низком заряде", "lowon", true, null);
+        label(box, "Пороги заряда в процентах через запятую, например 20,10,2:", 14);
+        EditText lvl = field(p.getString("lowlevels", "20,10,5"));
+        button(box, "Сохранить пороги", false, () -> { p.edit().putString("lowlevels", lvl.getText().toString().replaceAll("[^0-9,]", "")).apply(); toast("Сохранено"); });
+        button(box, "Показать пример", false, () -> { if (Island.live != null) Island.live.lowAlert(2); else toast("Сначала дай доступ к уведомлениям"); });
+        box = main; box = card("Steam и игры");
+        label(box, "Уведомления приложения Steam на телефоне показываются в островке с иконкой. Что именно, зависит от того, что присылает само приложение Steam.", 13);
+        sw("Показывать события Steam", "stm", true, null);
+        sw("Достижения", "stmach", true, null); sw("Новые предметы и обмены", "stmitem", true, null);
+        sw("Друг зашёл в игру", "stmgame", true, null); sw("Синхронизация (часы, Steam Guard)", "stmsync", true, null);
+        sw("Показывать, когда я зашёл в игру и вышел из неё", "gamelaunch", true, null);
+        label(box, "Игры определяются по категории приложения (нужна служба из «Виджеты экрана»). Остальные добавь в «Ещё приложения, где прятать».", 13);
         box = main; box = card("Кнопки и содержимое");
         String[] ids = {"back", "prev", "play", "next", "fwd", "open"}, names = {"Назад на 10 с", "Предыдущий трек", "Пауза / пуск", "Следующий трек", "Вперёд на 10 с", "Открыть плеер"};
         java.util.List<String> on = new java.util.ArrayList<>(java.util.Arrays.asList(p.getString("isbtns", "prev,play,next").split(",")));

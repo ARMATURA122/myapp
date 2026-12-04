@@ -51,14 +51,24 @@ public class Island extends NotificationListenerService {
             Notification cn = sbn.getNotification(); call = msg(sbn); callIncoming = cn.extras.getInt("android.callType", 1) != 2;
             callActs = cn.actions == null ? new java.util.ArrayList<>() : java.util.Arrays.asList(cn.actions); update(); return;
         }
-        if (!s.getBoolean("isnotif", false) || sbn.getPackageName().equals(getPackageName())) return;
+        boolean steam = sbn.getPackageName().equals(STEAM) && s.getBoolean("stm", true);
+        if (!s.getBoolean("isnotif", false) && !steam || sbn.getPackageName().equals(getPackageName())) return;
         Notification n = sbn.getNotification();
         if ((n.flags & (Notification.FLAG_ONGOING_EVENT | Notification.FLAG_GROUP_SUMMARY)) != 0) return;
         String cat = n.category == null ? "" : n.category;
         if (cat.equals(Notification.CATEGORY_TRANSPORT) || cat.equals(Notification.CATEGORY_PROGRESS) || cat.equals(Notification.CATEGORY_SERVICE)) return;
         String only = s.getString("isnotifapps", "");
-        if (!only.isEmpty() && !("," + only).contains("," + sbn.getPackageName() + ",")) return;
+        if (!steam && !only.isEmpty() && !("," + only).contains("," + sbn.getPackageName() + ",")) return;
         IslandView.Msg m = msg(sbn);
+        if (steam) {
+            String low = (m.title + " " + m.text).toLowerCase(), kind = null, key = null;
+            if (low.matches("(?s).*(achievement|достижени|досягнен).*")) { kind = "Достижение"; key = "stmach"; }
+            else if (low.matches("(?s).*(item|предмет|инвентар|інвентар|trade|обмен|обмін).*")) { kind = "Предмет"; key = "stmitem"; }
+            else if (low.matches("(?s).*(playing|в игре|у грі|грає|in-game).*")) { kind = "Друг в игре"; key = "stmgame"; }
+            else if (low.matches("(?s).*(sync|синхрон|steam guard).*")) { kind = "Синхронизация"; key = "stmsync"; }
+            if (key != null && !s.getBoolean(key, true)) return;
+            m.app = kind == null ? "Steam" : "Steam · " + kind;
+        }
         if (m.title.isEmpty() && m.text.isEmpty()) return;
         for (int i = msgs.size() - 1; i >= 0; i--) if (msgs.get(i).key.equals(m.key)) msgs.remove(i);
         msgs.add(0, m); while (msgs.size() > 30) msgs.remove(msgs.size() - 1);
@@ -123,6 +133,7 @@ public class Island extends NotificationListenerService {
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(bt, f, Context.RECEIVER_EXPORTED); else registerReceiver(bt, f);
         getSystemService(DisplayManager.class).registerDisplayListener(rot, h);
         registerReceiver(pw, new IntentFilter(Intent.ACTION_POWER_CONNECTED));
+        registerReceiver(batRx, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
         poll();
         choose(sessions.getActiveSessions(me()));
     }
@@ -130,7 +141,7 @@ public class Island extends NotificationListenerService {
         live = null;
         try { unregisterReceiver(bt); } catch (Exception ignored) { }
         getSystemService(DisplayManager.class).unregisterDisplayListener(rot);
-        try { unregisterReceiver(pw); } catch (Exception ignored) { }
+        try { unregisterReceiver(pw); unregisterReceiver(batRx); } catch (Exception ignored) { }
         if (sessions != null) sessions.removeOnActiveSessionsChangedListener(list);
         if (player != null) player.unregisterCallback(changes);
         remove();
@@ -144,7 +155,11 @@ public class Island extends NotificationListenerService {
             p.setColor(0xFF33CC66); cv.drawCircle(48, 48, 48, p); p.setColor(Color.WHITE);
             Path q = new Path(); q.moveTo(54, 14); q.lineTo(26, 54); q.lineTo(46, 54); q.lineTo(40, 82); q.lineTo(70, 40); q.lineTo(50, 40); q.close(); cv.drawPath(q, p);
             noteTitle = "Зарядка"; noteText = lv + "% · заряжается"; noteIcon = ic; noteIntent = null; noteOpen = false;
-            noteUntil = System.currentTimeMillis() + 4000; update(); h.postDelayed(Island.this::update, 4200);
+            h.postDelayed(() -> {
+                String inf = Draw.chargeInfo(Island.this);
+                if ("Зарядка".equals(noteTitle) && System.currentTimeMillis() < noteUntil && !inf.isEmpty()) { noteText = lv + "% · " + inf; update(); }
+            }, 1300);
+            noteUntil = System.currentTimeMillis() + 5000; update(); h.postDelayed(Island.this::update, 5200);
         }
     };
     void poll() {
@@ -187,6 +202,47 @@ public class Island extends NotificationListenerService {
             player.getTransportControls().seekTo(Math.max(0, Math.min(dur, (long) (progress() * dur) + ms)));
         } catch (Exception ignored) { }
     }
+    static final String STEAM = "com.valvesoftware.android.steam.community";
+    String gamePkg; long gameStart; int lastLevel = -1;
+    Bitmap iconOf(String pkg) {
+        try { Drawable dr = getPackageManager().getApplicationIcon(pkg); Bitmap b = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888); dr.setBounds(0, 0, 96, 96); dr.draw(new Canvas(b)); return b; }
+        catch (Exception e) { return null; }
+    }
+    String labelOf(String pkg) {
+        try { return getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(pkg, 0)).toString(); } catch (Exception e) { return pkg; }
+    }
+    void showNote(String title, String text, Bitmap icon, long ms) {
+        noteTitle = title; noteText = text; noteIcon = icon; noteIntent = null; noteOpen = false;
+        noteUntil = System.currentTimeMillis() + ms; update(); h.postDelayed(this::update, ms + 200);
+    }
+    // игра запущена или закрыта: короткое окошко с иконкой и временем сессии
+    void fgChanged(String old, String pk) {
+        if (!Draw.prefs(this).getBoolean("gamelaunch", true)) return;
+        boolean g = hiddenFor(pk);
+        if (g && !pk.equals(gamePkg)) { gamePkg = pk; gameStart = System.currentTimeMillis(); showNote("Вы в игре", labelOf(pk), iconOf(pk), 3500); }
+        else if (!g && gamePkg != null) {
+            long min = (System.currentTimeMillis() - gameStart) / 60000; String name = labelOf(gamePkg), was = gamePkg; gamePkg = null;
+            if (min >= 2) showNote("Игра закончена", name + " · " + (min >= 60 ? min / 60 + " ч " + min % 60 + " мин" : min + " мин"), iconOf(was), 4500);
+        }
+    }
+    void lowAlert(int lv) {
+        Bitmap ic = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888); Canvas cv = new Canvas(ic); Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(0xFFE53935); cv.drawCircle(48, 48, 48, p); p.setColor(Color.WHITE); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(6);
+        cv.drawRoundRect(28, 30, 68, 70, 8, 8, p); p.setStyle(Paint.Style.FILL); cv.drawRect(41, 24, 55, 30, p); cv.drawRect(34, 62 - lv * 28 / 100f, 62, 64, p);
+        showNote("Низкий заряд", lv + "% · подключи зарядку", ic, 6000);
+    }
+    final BroadcastReceiver batRx = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            int lv = i.getIntExtra("level", 0) * 100 / Math.max(1, i.getIntExtra("scale", 100)); boolean plug = i.getIntExtra("plugged", 0) != 0;
+            SharedPreferences s = Draw.prefs(c);
+            if (lastLevel >= 0 && !plug && s.getBoolean("lowon", true)) {
+                for (String t : s.getString("lowlevels", "20,10,5").split(",")) {
+                    try { int th = Integer.parseInt(t.trim()); if (lastLevel > th && lv <= th) { lowAlert(lv); break; } } catch (Exception ignored) { }
+                }
+            }
+            lastLevel = lv;
+        }
+    };
     String lastSig;
     void remove() {
         lastSig = null;

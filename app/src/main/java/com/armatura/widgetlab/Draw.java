@@ -56,6 +56,20 @@ class Draw {
         } catch (Exception ignored) { }
         return extrasCache;
     }
+    // скорость зарядки в ваттах и время до полной
+    static String chargeInfo(Context c) {
+        try {
+            android.os.BatteryManager bm = c.getSystemService(android.os.BatteryManager.class);
+            long ua = Math.abs(bm.getLongProperty(android.os.BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)); if (ua > 0 && ua < 20000) ua *= 1000;
+            Intent b = c.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            double v = b == null ? 4000 : b.getIntExtra("voltage", 4000); if (v > 100000) v /= 1000;
+            double w = ua / 1e6 * v / 1000.0;
+            long ms = android.os.Build.VERSION.SDK_INT >= 28 ? bm.computeChargeTimeRemaining() : -1;
+            String s = w >= 0.5 ? Math.round(w * 10) / 10.0 + " Вт" : "";
+            if (ms > 0) { long m = ms / 60000; s += (s.isEmpty() ? "" : " · ") + (m >= 60 ? m / 60 + " ч " + m % 60 + " мин" : m + " мин") + " до полной"; }
+            return s;
+        } catch (Exception e) { return ""; }
+    }
     static File dir(Context c) { File d = new File(c.getFilesDir(), "widgets"); d.mkdirs(); return d; }
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("p", 0); }
     static Bitmap frame(Context c, String name, double t) { return frame(c, name, t, 400, 400); }

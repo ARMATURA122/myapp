@@ -5,7 +5,7 @@ import android.os.SystemClock;
 import android.view.View;
 // анимация при подключении зарядки: кольцо, волна или разряды с процентом
 public class Charge extends View {
-    final String script; final double loopLen; final long start = SystemClock.uptimeMillis(); final int level, style, color; final long dur; final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+    final String script; final double loopLen; long start = SystemClock.uptimeMillis(); String info = ""; long infoAt; boolean edit; final int level, style, color; final long dur; final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     public Charge(Context c) {
         super(c);
         SharedPreferences s = Draw.prefs(c); Intent b = c.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
@@ -13,6 +13,7 @@ public class Charge extends View {
         style = s.getInt("chstyle", 0); color = Color.parseColor(s.getString("chcol", "#33ff88")); dur = s.getInt("chsec", 3) * 1000L;
         script = s.getString("chscript", "ring.py"); loopLen = style == 6 ? Math.max(.5, Draw.loop(c, script)[1]) : 1;
     }
+    int gv(String base, int def) { SharedPreferences s = Draw.prefs(getContext()); return s.getInt(Draw.k(getContext(), base), s.getInt(base, def)); }
     void bolt(Canvas cv, float cx, float cy, float u) {
         Path q = new Path(); q.moveTo(cx + .15f * u, cy - u); q.lineTo(cx - .55f * u, cy + .1f * u); q.lineTo(cx - .05f * u, cy + .1f * u);
         q.lineTo(cx - .2f * u, cy + u); q.lineTo(cx + .55f * u, cy - .15f * u); q.lineTo(cx + .05f * u, cy - .15f * u); q.close();
@@ -20,12 +21,13 @@ public class Charge extends View {
     }
     @Override protected void onDraw(Canvas cv) {
         float t = (SystemClock.uptimeMillis() - start) / (float) dur;
+        if (edit && t >= 1) { start = SystemClock.uptimeMillis(); t = 0; }
         if (t >= 1) return;
-        float d = getResources().getDisplayMetrics().density, w = getWidth(), h = getHeight(), cx = w / 2, cy = h / 2;
+        float d = getResources().getDisplayMetrics().density, w = getWidth(), h = getHeight(), cx = w * gv("chx", 50) / 100f, cy = h * gv("chy", 50) / 100f;
         float a = Math.min(1, Math.min(t * 6, (1 - t) * 6)), e = 1 - (float) Math.pow(1 - Math.min(1, t * 1.6f), 3);
         int al = (int) (255 * a);
         cv.drawColor(Color.argb((int) (150 * a), 0, 0, 0));
-        float R = Math.min(w, h) * .26f;
+        float R = Math.min(w, h) * .26f * gv("chscale", 100) / 100f;
         p.setTextAlign(Paint.Align.CENTER); p.setTypeface(Typeface.DEFAULT_BOLD);
         if (style == 0) {
             p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(10 * d); p.setStrokeCap(Paint.Cap.ROUND);
@@ -77,6 +79,8 @@ public class Charge extends View {
         p.setStyle(Paint.Style.FILL); p.setColor(Color.WHITE); p.setAlpha(al); p.setTextSize(R * .55f); p.setTypeface(Typeface.DEFAULT_BOLD);
         cv.drawText((int) (level * e) + "%", cx, cy + R * .25f, p);
         p.setTextSize(R * .16f); p.setAlpha(al * 7 / 10); cv.drawText("Зарядка", cx, cy + R * .55f, p);
+        if (SystemClock.uptimeMillis() - infoAt > 700) { infoAt = SystemClock.uptimeMillis(); info = Draw.prefs(getContext()).getBoolean("chinfo", true) ? Draw.chargeInfo(getContext()) : ""; }
+        p.setTextSize(R * .15f); p.setAlpha(al * 8 / 10); cv.drawText(info, cx, cy + R * .82f, p);
         postInvalidateOnAnimation();
     }
 }

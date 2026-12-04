@@ -25,6 +25,21 @@ class Weather {
         if (c >= 71 && c <= 77 || c == 85 || c == 86) return "снег"; if (c >= 95) return "гроза";
         if (c >= 51 && c <= 67 || c >= 80 && c <= 82) return "дождь"; return "погода " + c;
     }
+    static void locate(Context c, java.util.function.Consumer<String> done) {
+        try {
+            android.location.LocationManager lm = c.getSystemService(android.location.LocationManager.class); android.location.Location l = null;
+            for (String p : new String[] {android.location.LocationManager.NETWORK_PROVIDER, android.location.LocationManager.PASSIVE_PROVIDER, android.location.LocationManager.GPS_PROVIDER}) {
+                try { android.location.Location x = lm.getLastKnownLocation(p); if (x != null && (l == null || x.getTime() > l.getTime())) l = x; } catch (Exception ignored) { }
+            }
+            if (l == null && android.os.Build.VERSION.SDK_INT >= 30) { lm.getCurrentLocation(android.location.LocationManager.NETWORK_PROVIDER, null, c.getMainExecutor(), loc -> store(c, loc, done)); return; }
+            store(c, l, done);
+        } catch (Exception e) { done.accept("Не вышло: " + e.getMessage()); }
+    }
+    static void store(Context c, android.location.Location l, java.util.function.Consumer<String> done) {
+        if (l == null) { done.accept("Геолокация недоступна: включи её в настройках телефона"); return; }
+        Draw.prefs(c).edit().putString("wxlat", String.valueOf(l.getLatitude())).putString("wxlon", String.valueOf(l.getLongitude())).putBoolean("wxgeo", true).putBoolean("wxon", true).apply();
+        refresh(c, true, done);
+    }
     static void refresh(Context c, boolean force, java.util.function.Consumer<String> done) {
         Context app = c.getApplicationContext(); SharedPreferences s = Draw.prefs(app);
         if (busy || !force && !s.getBoolean("wxon", false)) return;
@@ -32,12 +47,22 @@ class Weather {
         busy = true;
         new Thread(() -> {
             try {
-                String city = s.getString("wxcity", "Київ"), key = "wx:" + city, geo = s.getString(key, null);
-                if (geo == null) {
-                    JSONObject g = new JSONObject(new String(Main.get("https://geocoding-api.open-meteo.com/v1/search?count=1&language=ru&name="
-                        + java.net.URLEncoder.encode(city, "UTF-8")), "UTF-8")).getJSONArray("results").getJSONObject(0);
-                    geo = g.getDouble("latitude") + "," + g.getDouble("longitude") + "," + g.getString("name");
-                    s.edit().putString(key, geo).apply();
+                String geo;
+                if (s.getBoolean("wxgeo", false) && s.contains("wxlat")) geo = s.getString("wxlat", "0") + "," + s.getString("wxlon", "0") + ",Моё местоположение";
+                else {
+                    String city = s.getString("wxcity", "Київ"), key = "wx:" + city; geo = s.getString(key, null);
+                    if (geo == null) {
+                        org.json.JSONArray res = null;
+                        for (String lang : new String[] {"uk", "ru", "en", ""}) {
+                            JSONObject g = new JSONObject(new String(Main.get("https://geocoding-api.open-meteo.com/v1/search?count=1"
+                                + (lang.isEmpty() ? "" : "&language=" + lang) + "&name=" + java.net.URLEncoder.encode(city, "UTF-8")), "UTF-8"));
+                            res = g.optJSONArray("results"); if (res != null && res.length() > 0) break;
+                        }
+                        if (res == null || res.length() == 0) throw new Exception("город «" + city + "» не найден, попробуй написать по-английски");
+                        JSONObject g = res.getJSONObject(0);
+                        geo = g.getDouble("latitude") + "," + g.getDouble("longitude") + "," + g.getString("name");
+                        s.edit().putString(key, geo).apply();
+                    }
                 }
                 String[] p = geo.split(",", 3);
                 JSONObject cur = new JSONObject(new String(Main.get("https://api.open-meteo.com/v1/forecast?latitude=" + p[0] + "&longitude=" + p[1]

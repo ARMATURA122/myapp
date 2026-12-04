@@ -136,6 +136,46 @@ public class Layers extends AccessibilityService {
         }
     };
     // анимация зарядки поверх всего, в том числе на экране блокировки
+    void setFg(String pk) {
+        if (pk.equals(fg)) return;
+        String old = fg; fg = pk;
+        if (Island.live != null) { Island.live.update(); Island.live.fgChanged(old, pk); }
+    }
+    View chPill;
+    View makePill(Runnable minus, Runnable plus, Runnable done) {
+        LinearLayout row = new LinearLayout(this); row.setBackgroundColor(0xEE1A1126); row.setPadding(24, 12, 24, 12);
+        String[] t = {"−", "+", "Готово"}; Runnable[] r = {minus, plus, done};
+        for (int i = 0; i < 3; i++) {
+            Runnable run = r[i];
+            TextView b = new TextView(this); b.setText(t[i]); b.setTextColor(Color.WHITE); b.setTextSize(22); b.setPadding(36, 12, 36, 12);
+            b.setOnClickListener(v -> run.run()); row.addView(b);
+        }
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(-2, -2, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT);
+        lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL; lp.y = 160;
+        getSystemService(WindowManager.class).addView(row, lp); return row;
+    }
+    // режим макета зарядки: анимация повторяется, её центр идёт за пальцем
+    void startChargeEdit() {
+        h.post(() -> {
+            if (charge != null) { rm(charge); charge = null; }
+            Charge v = new Charge(this); v.edit = true; charge = v;
+            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(-1, -1, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT);
+            v.setOnTouchListener((vw, ev) -> {
+                int[] sc = Draw.screen(this);
+                Draw.prefs(this).edit().putInt(Draw.k(this, "chx"), Math.max(0, Math.min(100, (int) (ev.getRawX() * 100 / sc[0]))))
+                    .putInt(Draw.k(this, "chy"), Math.max(0, Math.min(100, (int) (ev.getRawY() * 100 / sc[1])))).apply();
+                return true;
+            });
+            try { getSystemService(WindowManager.class).addView(v, lp); } catch (Exception e) { charge = null; return; }
+            chPill = makePill(() -> chSize(-10), () -> chSize(10), () -> { rm(v); charge = null; if (chPill != null) { rm(chPill); chPill = null; } });
+        });
+    }
+    void chSize(int d) {
+        SharedPreferences s = Draw.prefs(this); int cur = gi(s, "chscale", 100);
+        s.edit().putInt(Draw.k(this, "chscale"), Math.max(50, Math.min(200, cur + d))).apply();
+    }
     void showCharge(boolean force) {
         SharedPreferences s = Draw.prefs(this);
         if (!force && !s.getBoolean("chon", true)) return;
@@ -221,7 +261,7 @@ public class Layers extends AccessibilityService {
             return;
         }
         if (e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || p.contains("inputmethod") || p.contains("keyboard")) return;
-        if (!p.equals(fg)) { fg = p; if (Island.live != null) Island.live.update(); }
+        setFg(p);
         home = p.equals(launcher());
         eval();
     }
@@ -234,7 +274,7 @@ public class Layers extends AccessibilityService {
                     String pk = r.getPackageName().toString();
                     if (!pk.equals("com.android.systemui") && !pk.equals(getPackageName()) && !pk.equals("android")) {
                         home = pk.equals(launcher());
-                        if (!pk.equals(fg)) { fg = pk; if (Island.live != null) Island.live.update(); }
+                        setFg(pk);
                     }
                     r.recycle();
                 }
