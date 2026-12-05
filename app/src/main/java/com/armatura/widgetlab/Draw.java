@@ -157,7 +157,7 @@ class Draw {
                 else if (k.equals("r")) cv.drawRect(x, y, x + f(a, 4), y + f(a, 5), p);
                 else if (k.equals("l")) { p.setStrokeWidth(f(a, 6)); cv.drawLine(x, y, f(a, 4), f(a, 5), p); }
             }
-        } catch (Exception e) {
+        } catch (Throwable e) {
             cv.restore(); cv.save();
             p.setColor(Color.RED); p.setTextSize(15); p.setTextAlign(Paint.Align.LEFT);
             String m = String.valueOf(e.getMessage());

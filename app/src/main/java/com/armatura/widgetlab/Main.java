@@ -10,6 +10,7 @@ import android.text.InputType;
 import android.view.*;
 import android.widget.*;
 import java.io.*;
+import com.chaquo.python.Python;
 import java.nio.file.*;
 import java.util.Arrays;
 public class Main extends Activity {
@@ -25,7 +26,8 @@ public class Main extends Activity {
         Thread.UncaughtExceptionHandler prev = Thread.getDefaultUncaughtExceptionHandler();
         Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
             try (PrintWriter pw = new PrintWriter(crash)) { e.printStackTrace(pw); } catch (Exception ignored) { }
-            if (prev != null) prev.uncaughtException(t, e);
+            // ошибка в фоновом потоке не должна закрывать приложение, закрываем только при сбое в основном
+            if (t == Looper.getMainLooper().getThread() && prev != null) prev.uncaughtException(t, e);
         });
         id = getIntent().getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0);
         getWindow().setStatusBarColor(0xFF0D0714); getWindow().setNavigationBarColor(0xFF0D0714);
@@ -873,6 +875,20 @@ public class Main extends Activity {
         return ".py";
     }
     void pick(int code) { startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType(code == 5 ? "video/*" : code == 2 || code == 4 || code == 6 || code == 7 ? "image/*" : "*/*"), code); }
+    // скрипт проверяется до добавления, чтобы битый файл не ломал список виджетов
+    void checkAndAdd(File f) {
+        toast("Проверяю файл...");
+        work.execute(() -> {
+            String err;
+            try { err = Scripts.check(f.getPath()); } catch (Throwable e) { err = "Не удалось проверить файл: " + e; }
+            final String er = err == null ? "" : err;
+            h.post(() -> {
+                if (!er.isEmpty()) { f.delete(); new AlertDialog.Builder(this).setTitle("Файл не подошёл").setMessage(er).setPositiveButton("OK", null).show(); }
+                else toast("Добавлено");
+                Draw.refresh(this); home();
+            });
+        });
+    }
     @Override protected void onActivityResult(int code, int res, Intent d) {
         if (res != RESULT_OK || d == null) return;
         Uri u = d.getData();
@@ -882,7 +898,9 @@ public class Main extends Activity {
             in.reset();
             File f = code > 1 ? new File(getFilesDir(), code == 2 ? "photo" : code == 3 ? "font.ttf" : code == 5 ? "wallpaper.mp4" : code == 6 ? "symphoto" : code == 7 ? "islandbg" : "clockphoto")
                 : new File(Draw.dir(this), "import" + System.currentTimeMillis() + (gif ? ".gif" : extOf(u)));
-            Files.copy(in, f.toPath(), StandardCopyOption.REPLACE_EXISTING); toast("Добавлено");
+            Files.copy(in, f.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            if (code == 1 && !gif) { checkAndAdd(f); return; }
+            toast("Добавлено");
         } catch (Exception e) { toast(e.toString()); }
         Draw.refresh(this); if (code == 5) wallpapers(); else if (code == 6) symbols(); else if (code == 7) island(); else if (code > 2) clock(); else home();
     }

@@ -27,6 +27,7 @@ public class Layers extends AccessibilityService {
     }; static String fg = "";
     static final HashMap<String, Bitmap[]> cache = new HashMap<>();
     static final HashMap<String, int[]> ready = new HashMap<>();
+    static final java.util.concurrent.ConcurrentHashMap<String, Double> lens = new java.util.concurrent.ConcurrentHashMap<>();
     final Handler h = new Handler(Looper.getMainLooper());
     Object modeL; Charge charge; KeyView keyView; MouseView mouseView; String keySig = "", mouseSig = ""; boolean keyEdit; int keySel = -1; View keyPill;
     // служба получает физические клавиши и мышь только для показа на экране, события она не перехватывает
@@ -210,7 +211,7 @@ public class Layers extends AccessibilityService {
         Context app = c.getApplicationContext();
         new Thread(() -> {
             try {
-                double[] l = Draw.loop(app, name);
+                double[] l = Draw.loop(app, name); lens.put(name, l[1]);
                 for (int j = 0; j < cnt; j++) { f[j] = Draw.frame(app, name, l[0] + l[1] * j / cnt, sz, sz, true); r[0] = j + 1; }
             } catch (Exception ignored) { }
         }).start();
@@ -383,7 +384,7 @@ public class Layers extends AccessibilityService {
         try { getSystemService(WindowManager.class).addView(v, lp); } catch (Exception e) { views[i] = null; return; }
         if (type < 3) { v.setImageBitmap(render(i, type)); return; }
         Bitmap[] f = frames(this, name); int[] r = ready.get(name); int[] at = {0};
-        double len = Draw.loop(this, name)[1];
+        double len = lens.getOrDefault(name, 4.0);
         loops[i] = new Runnable() { public void run() {
             int n = Math.max(1, r == null ? 30 : r[0]);
             if (f[at[0] % n] != null) v.setImageBitmap(f[at[0] % n]);

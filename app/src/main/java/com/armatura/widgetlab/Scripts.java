@@ -59,6 +59,18 @@ public class Scripts {
         String[] l = Python.getInstance().getModule("engine").callAttr("loop", path).toString().split(",");
         return new double[] {Double.parseDouble(l[0]), Double.parseDouble(l[1])};
     }
+    // проверка файла при добавлении: возвращает текст ошибки или пустую строку
+    static String check(String path) {
+        try {
+            if (path.endsWith(".js")) {
+                Scriptable sc = (Scriptable) load(path)[1];
+                if (!(sc.get("draw", sc) instanceof Function)) return "В файле нет функции draw(c, t, o)";
+            } else if (path.endsWith(".lua")) {
+                if (!((Globals) load(path)[1]).get("draw").isfunction()) return "В файле нет функции draw(c, t, o)";
+            } else return Python.getInstance().getModule("engine").callAttr("check", path).toString();
+            return "";
+        } catch (Throwable e) { cache.remove(path); return String.valueOf(e.getMessage()); }
+    }
     static String render(Context c, String path, double t, String text, String color) throws Exception {
         String extras = Draw.extras(c);
         if (!path.endsWith(".js") && !path.endsWith(".lua"))

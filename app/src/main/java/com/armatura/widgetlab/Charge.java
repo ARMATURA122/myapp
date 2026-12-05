@@ -11,7 +11,7 @@ public class Charge extends View {
         SharedPreferences s = Draw.prefs(c); Intent b = c.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
         level = b == null ? 50 : b.getIntExtra("level", 50) * 100 / Math.max(1, b.getIntExtra("scale", 100));
         style = s.getInt("chstyle", 0); color = Color.parseColor(s.getString("chcol", "#33ff88")); dur = s.getInt("chsec", 3) * 1000L;
-        script = s.getString("chscript", "ring.py"); loopLen = style == 6 ? Math.max(.5, Draw.loop(c, script)[1]) : 1;
+        script = s.getString("chscript", "ring.py"); loopLen = 1;
     }
     int gv(String base, int def) { SharedPreferences s = Draw.prefs(getContext()); return s.getInt(Draw.k(getContext(), base), s.getInt(base, def)); }
     void bolt(Canvas cv, float cx, float cy, float u) {
@@ -73,7 +73,7 @@ public class Charge extends View {
             bolt(cv, cx, cy - R * .42f, R * .2f);
         } else {
             Bitmap[] fr = Layers.frames(getContext(), script); int[] rd = Layers.ready.get(script);
-            int n = Math.max(1, rd == null ? 1 : rd[0]), idx = (int) ((SystemClock.uptimeMillis() - start) / 1000.0 / loopLen * 30) % n;
+            int n = Math.max(1, rd == null ? 1 : rd[0]), idx = (int) ((SystemClock.uptimeMillis() - start) / 1000.0 / Math.max(.5, Layers.lens.getOrDefault(script, 4.0)) * 30) % n;
             if (fr[idx] != null) { float sz = Math.min(w, h) * .7f; cv.drawBitmap(fr[idx], null, new RectF(cx - sz / 2, cy - sz * .75f, cx + sz / 2, cy + sz * .25f), p); }
         }
         p.setStyle(Paint.Style.FILL); p.setColor(Color.WHITE); p.setAlpha(al); p.setTextSize(R * .55f); p.setTypeface(Typeface.DEFAULT_BOLD);
