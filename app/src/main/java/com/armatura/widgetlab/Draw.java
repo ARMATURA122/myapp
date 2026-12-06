@@ -102,9 +102,10 @@ class Draw {
         return gifs.get(path);
     }
     static final java.util.concurrent.ConcurrentHashMap<String, Bitmap> stills = new java.util.concurrent.ConcurrentHashMap<>();
-    static boolean media(String n) { return n.endsWith(".gif") || n.endsWith(".png"); }
+    static boolean media(String n) { return n.endsWith(".gif") || n.endsWith(".png") || n.endsWith(".steam"); }
     static double[] loop(Context c, String n) {
         if (n.endsWith(".png")) return new double[] { 0, 1 };
+        if (n.endsWith(".steam")) return new double[] { 0, 6 };
         if (n.endsWith(".gif")) {
             Movie m = gif(c, n);
             return new double[] { 0, m == null || m.duration() == 0 ? 1 : m.duration() / 1000.0 };
@@ -131,6 +132,7 @@ class Draw {
         cv.scale(sx * z, sy * z);
         cv.translate(prefs(c).getInt("ox" + name, 0) - 200, prefs(c).getInt("oy" + name, 0) - 200);
         try {
+            if (name.endsWith(".steam")) { cv.restore(); SteamWidget.draw(c, name, t, cv, W, H); return b; }
             if (name.endsWith(".png")) {
                 Bitmap st = stills.computeIfAbsent(name, k -> load(new File(dir(c), k), 1800));
                 float k = 400f / Math.max(st.getWidth(), st.getHeight());

@@ -399,7 +399,7 @@ public class Main extends Activity {
         h.post(tick);
     }
     String[] names() {
-        String[] n = Draw.dir(this).list((d, s) -> s.endsWith(".py") || s.endsWith(".gif") || s.endsWith(".png") || s.endsWith(".js") || s.endsWith(".lua"));
+        String[] n = Draw.dir(this).list((d, s) -> s.endsWith(".py") || s.endsWith(".gif") || s.endsWith(".png") || s.endsWith(".js") || s.endsWith(".lua") || s.endsWith(".steam"));
         Arrays.sort(n); return n;
     }
     void finger() {
@@ -514,7 +514,7 @@ public class Main extends Activity {
     }
     // подсвечивает выбранный вариант; незнакомое значение означает «Свой»
     void marks(TextView[] b, String key, String[] values) {
-        String def = key.equals("mscol") ? "#8b5cf6" : key.equals("kvcol") ? "#8b5cf6" : key.equals("chcol") ? "#33ff88" : key.equals("sncolor") ? "#ffffff" : key.equals("ifc1") ? "#2f7bff" : key.equals("iftx") ? "#ffffff" : key.equals("ifbg") ? "#000000" : key.equals("isbg") ? "#000000" : key.equals("istx") ? "#ffffff" : key.equals("isbd") ? "#55ffffff" : key.equals("ckc1") ? "#ffffff" : key.equals("ckc2") ? "#ff2030" : key.equals("ckbg") ? "#00000000" : !key.startsWith("bk") ? "" : key.endsWith(".gif") ? "#00000000" : "#05070b";
+        String def = key.equals("mscol") ? "#8b5cf6" : key.equals("kvcol") ? "#8b5cf6" : key.equals("chcol") ? "#33ff88" : key.equals("stcol") ? "#8b5cf6" : key.equals("sncolor") ? "#ffffff" : key.equals("ifc1") ? "#2f7bff" : key.equals("iftx") ? "#ffffff" : key.equals("ifbg") ? "#000000" : key.equals("isbg") ? "#000000" : key.equals("istx") ? "#ffffff" : key.equals("isbd") ? "#55ffffff" : key.equals("ckc1") ? "#ffffff" : key.equals("ckc2") ? "#ff2030" : key.equals("ckbg") ? "#00000000" : !key.startsWith("bk") ? "" : key.endsWith(".gif") ? "#00000000" : "#05070b";
         String cur = Draw.prefs(this).getString(key, def);
         int sel = values.length - 1;
         for (int i = 0; i < values.length; i++) if (cur.equalsIgnoreCase(values[i])) sel = i;
@@ -878,39 +878,39 @@ public class Main extends Activity {
     }
     void pick(int code) { startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType(code == 5 ? "video/*" : code == 2 || code == 4 || code == 6 || code == 7 || code >= 10 ? "image/*" : "*/*"), code); }
     // ===== Steam =====
-    static final String OPENID = "https://steamcommunity.com/openid/login?openid.ns=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0&openid.mode=checkid_setup"
-        + "&openid.return_to=http%3A%2F%2Flocalhost%2Fsteam&openid.realm=http%3A%2F%2Flocalhost"
-        + "&openid.identity=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0%2Fidentifier_select&openid.claimed_id=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0%2Fidentifier_select";
+    // вход идёт на самом сайте Steam: после входа страница профиля открывается сама, и по её адресу определяется аккаунт
     boolean steamUrl(String url) {
-        if (!url.startsWith("http://localhost/steam")) return false;
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("openid(?:%2F|/)id(?:%2F|/)(\\d+)").matcher(url);
-        if (m.find()) { Draw.prefs(this).edit().putString("stid", m.group(1)).apply(); Steam.me = null; Steam.error = null; }
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^https?://steamcommunity\\.com/(?:profiles/(\\d{17})|id/([^/?#]+))").matcher(url);
+        if (url.contains("/login") || url.contains("/openid") || !m.find()) return false;
+        String id = m.group(1) != null ? m.group(1) : m.group(2);
+        String ck = android.webkit.CookieManager.getInstance().getCookie("https://steamcommunity.com");
+        Draw.prefs(this).edit().putString("stid", id).putString("stcookie", ck == null ? "" : ck).apply();
+        Steam.cookie = ck; Steam.me = null; Steam.error = null;
         h.post(this::steamTab); return true;
     }
-    // вход делается на сайте Steam: приложение не видит пароль, а получает только номер аккаунта
     void steamLogin() {
         android.webkit.WebView wv = new android.webkit.WebView(this); wv.getSettings().setJavaScriptEnabled(true); wv.getSettings().setDomStorageEnabled(true);
-        // защита Steam блокирует стандартный агент WebView («wv»), поэтому представляемся обычным Chrome
         wv.getSettings().setUserAgentString("Mozilla/5.0 (Linux; Android 14; moto g54 5G) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36");
+        android.webkit.CookieManager.getInstance().setAcceptCookie(true); android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(wv, true);
         wv.setWebViewClient(new android.webkit.WebViewClient() {
-            @Override public void onPageFinished(android.webkit.WebView v, String u) {
-                String t = String.valueOf(v.getTitle());
-                if (t.contains("Access Denied") || t.contains("Denied")) toast("Steam не пускает вход внутри приложения. Подключись по ссылке на профиль");
-            }
             @Override public boolean shouldOverrideUrlLoading(android.webkit.WebView v, android.webkit.WebResourceRequest r) { return steamUrl(r.getUrl().toString()); }
             @Override public void onPageStarted(android.webkit.WebView v, String u, Bitmap f) { steamUrl(u); }
+            @Override public void onPageFinished(android.webkit.WebView v, String u) {
+                String t = String.valueOf(v.getTitle());
+                if (t.contains("Denied")) toast("Steam не пускает вход внутри приложения. Подключись по ссылке на профиль");
+            }
         });
         LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); l.setBackgroundColor(0xFF0D0714);
         l.addView(wv, new LinearLayout.LayoutParams(-1, 0, 1));
         Button cancel = new Button(this); cancel.setText("Отмена"); cancel.setOnClickListener(v -> steamTab()); l.addView(cancel, -1, -2);
-        page = 15; setContentView(l); wv.loadUrl(OPENID);
+        page = 15; setContentView(l); wv.loadUrl("https://steamcommunity.com/login/home/?goto=%2Fmy%2Fprofile");
     }
     void connectSteam(String s) {
         s = s.trim(); String id = s;
         java.util.regex.Matcher a = java.util.regex.Pattern.compile("/profiles/(\\d{17})").matcher(s), b = java.util.regex.Pattern.compile("/id/([^/?#\\s]+)").matcher(s);
         if (a.find()) id = a.group(1); else if (b.find()) id = b.group(1);
         if (id.isEmpty()) { toast("Вставь ссылку на профиль или SteamID"); return; }
-        Draw.prefs(this).edit().putString("stid", id).apply(); Steam.me = null; Steam.error = null; steamTab();
+        Draw.prefs(this).edit().putString("stid", id).remove("stcookie").apply(); Steam.cookie = null; Steam.me = null; Steam.error = null; steamTab();
     }
     void loadSteam(String id) {
         if (Steam.loading) return;
@@ -920,27 +920,58 @@ public class Main extends Activity {
             Steam.loading = false; h.post(() -> { if (page == 15) steamTab(); });
         });
     }
+    void steamMake(Steam.Game g) {
+        toast("Делаю виджет...");
+        work.execute(() -> {
+            try {
+                int[] ach = g == null ? null : Steam.achievements(Steam.me.id64, g.id);
+                File f = Steam.widget(this, Steam.me, g, ach);
+                h.post(() -> { Draw.refresh(this); open(f.getName()); });
+            } catch (Throwable e) { h.post(() -> toast("Не вышло: " + e.getMessage())); }
+        });
+    }
+    void steamRefresh() {
+        toast("Обновляю...");
+        work.execute(() -> {
+            try {
+                Steam.widget(this, Steam.me, null, null);
+                File[] fs = Draw.dir(this).listFiles();
+                if (fs != null) for (File f : fs) {
+                    String n = f.getName();
+                    if (n.startsWith("steam_game_") && n.endsWith(".steam")) {
+                        String gid = n.substring(11, n.length() - 6);
+                        for (Steam.Game g : new java.util.ArrayList<>(Steam.games)) if (g.id.equals(gid)) Steam.widget(this, Steam.me, g, Steam.achievements(Steam.me.id64, gid));
+                    }
+                }
+                h.post(() -> { Draw.refresh(this); toast("Обновлено"); });
+            } catch (Throwable e) { h.post(() -> toast("Не вышло: " + e.getMessage())); }
+        });
+    }
     void steamTab() {
         screen(15, "Steam");
         SharedPreferences p = Draw.prefs(this); String id = p.getString("stid", "");
+        if (Steam.cookie == null) Steam.cookie = p.getString("stcookie", null);
         LinearLayout main = box; box = card("Аккаунт");
         label(box, id.isEmpty() ? "Не подключён" : Steam.me != null ? Steam.me.name + (Steam.me.state.isEmpty() ? "" : " · " + Steam.me.state) : Steam.error != null ? Steam.error : "Загружаю профиль...", 15);
-        button(box, "Войти через Steam", true, this::steamLogin);
+        button(box, "Войти через сайт Steam", true, this::steamLogin);
         EditText link = field(""); link.setHint("Ссылка на профиль или SteamID");
         button(box, "Подключить по ссылке", false, () -> connectSteam(link.getText().toString()));
         if (!id.isEmpty()) button(box, "Выйти", false, () -> {
-            p.edit().remove("stid").apply(); Steam.me = null; Steam.games.clear(); Steam.error = null;
+            p.edit().remove("stid").remove("stcookie").apply(); Steam.me = null; Steam.cookie = null; Steam.games.clear(); Steam.error = null;
             android.webkit.CookieManager.getInstance().removeAllCookies(null); steamTab();
         });
-        label(box, "Профиль и «Данные об играх» в Steam должны быть открыты. Пароль приложение не видит: вход идёт на сайте Steam.", 13);
+        label(box, "Вход идёт на сайте Steam, пароль приложение не видит. После входа оно сохраняет только номер аккаунта и сессию на этом телефоне.", 13);
         if (!id.isEmpty() && Steam.me == null && Steam.error == null) loadSteam(id);
         if (Steam.me != null) {
-            box = main; box = card("Карточки");
-            label(box, "Карточка превращается в картинку в «Виджеты»: её можно поставить на экран, в слои или на обои.", 13);
-            button(box, "Карточка профиля", true, () -> work.execute(() -> {
-                try { Steam.card(this, Steam.me, null, null); h.post(() -> { Draw.refresh(this); toast("Добавлено в «Виджеты»"); }); }
-                catch (Throwable e) { h.post(() -> toast("Не вышло: " + e.getMessage())); }
-            }));
+            box = main; box = card("Вид виджета");
+            label(box, "Рамка", 14); options("stframe", "Неон", "Золото", "Стекло", "Без рамки");
+            label(box, "Фон", 14); options("stbg", "Аврора", "Фон из игры", "Однотонный");
+            label(box, "Цвет", 14);
+            choices("stcol", new String[] {"Фиолетовый", "Синий", "Зелёный", "Красный", "Свой"}, new String[] {"#8b5cf6", "#2f7bff", "#33ff88", "#ff2030", null});
+            box = main; box = card("Виджеты");
+            label(box, "Виджеты появляются в «Виджеты»: их можно поставить на экран, в слои или на обои. Рамка, фон и цвет меняются сразу.", 13);
+            button(box, "Виджет профиля", true, () -> steamMake(null));
+            button(box, "Обновить данные виджетов", false, this::steamRefresh);
             box = main; box = card("Игры по часам");
             java.util.List<Steam.Game> top = new java.util.ArrayList<>(Steam.games.subList(0, Math.min(20, Steam.games.size())));
             for (Steam.Game g : top) {
@@ -950,12 +981,8 @@ public class Main extends Activity {
                 LinearLayout col = new LinearLayout(this); col.setOrientation(LinearLayout.VERTICAL); col.setPadding(dp(10), 0, dp(6), 0); row.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
                 TextView nm = new TextView(this); nm.setText(g.name); nm.setTextColor(Color.WHITE); nm.setTextSize(15); nm.setSingleLine(); nm.setEllipsize(android.text.TextUtils.TruncateAt.END); col.addView(nm);
                 TextView hr = new TextView(this); hr.setText(Steam.fmt(g.hours) + " ч"); hr.setTextColor(0xFFC4B5FD); hr.setTextSize(13); col.addView(hr);
-                TextView add = new TextView(this); add.setText("Карточка"); add.setTextColor(Color.WHITE); add.setTextSize(13); add.setPadding(dp(12), dp(8), dp(12), dp(8)); add.setBackground(shape(0xFF8B5CF6, 0xFFC4B5FD));
-                add.setOnClickListener(v -> { toast("Делаю карточку..."); work.execute(() -> {
-                    try { int[] ach = Steam.achievements(Steam.me.id64, g.id); Steam.card(this, Steam.me, g, ach); h.post(() -> { Draw.refresh(this); toast("Добавлено в «Виджеты»"); }); }
-                    catch (Throwable e) { h.post(() -> toast("Не вышло: " + e.getMessage())); }
-                }); });
-                row.addView(add);
+                TextView add = new TextView(this); add.setText("Виджет"); add.setTextColor(Color.WHITE); add.setTextSize(13); add.setPadding(dp(12), dp(8), dp(12), dp(8)); add.setBackground(shape(0xFF8B5CF6, 0xFFC4B5FD));
+                add.setOnClickListener(v -> steamMake(g)); row.addView(add);
             }
             if (top.isEmpty()) label(box, Steam.error != null ? Steam.error : "Игры не найдены", 13);
         } else if (Steam.error != null && !id.isEmpty()) {

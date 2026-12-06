@@ -34,15 +34,48 @@ class Steam {
         }
         return out;
     }
+    static volatile String cookie;
+    // запросы идут от имени вошедшего аккаунта, если вход был через сайт Steam
+    static byte[] fetch(String u) throws Exception {
+        java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(u).openConnection();
+        c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) Chrome/124.0 Mobile Safari/537.36"); c.setRequestProperty("Accept-Language", "ru,en;q=0.8");
+        if (cookie != null && !cookie.isEmpty()) c.setRequestProperty("Cookie", cookie);
+        c.setConnectTimeout(10000); c.setReadTimeout(20000);
+        try (java.io.InputStream in = c.getInputStream(); java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
+            byte[] b = new byte[8192]; int n; while ((n = in.read(b)) > 0) out.write(b, 0, n); return out.toByteArray();
+        }
+    }
+    static void header(File dir, String id) {
+        File f = new File(dir, "header_" + id + ".jpg");
+        if (f.exists()) return;
+        try { byte[] d = Main.get("https://cdn.cloudflare.steamstatic.com/steam/apps/" + id + "/header.jpg"); try (OutputStream o = new FileOutputStream(f)) { o.write(d); } } catch (Exception ignored) { }
+    }
+    // файл виджета хранит данные профиля или игры; вид (рамка, фон, цвет) берётся из настроек и меняется сразу
+    static File widget(Context c, Profile p, Game g, int[] ach) throws Exception {
+        File imgs = new File(c.getFilesDir(), "steamimg"); imgs.mkdirs();
+        org.json.JSONObject o = new org.json.JSONObject(); o.put("name", p.name).put("state", p.state);
+        Bitmap a = p.avatar.isEmpty() ? null : bmp(p.avatar);
+        if (a != null) { try (OutputStream out = new FileOutputStream(new File(imgs, "avatar_" + p.id64 + ".png"))) { a.compress(Bitmap.CompressFormat.PNG, 100, out); } o.put("avatar", "avatar_" + p.id64 + ".png"); }
+        double total = 0; synchronized (games) { for (Game x : games) total += x.hours; }
+        o.put("games", games.size()).put("hours", total);
+        org.json.JSONArray top = new org.json.JSONArray();
+        for (int i = 0; i < 3 && i < games.size(); i++) { Game x = games.get(i); top.put(new org.json.JSONObject().put("id", x.id).put("name", x.name).put("h", x.hours)); header(imgs, x.id); }
+        o.put("top", top);
+        if (g != null) { o.put("game", new org.json.JSONObject().put("id", g.id).put("name", g.name).put("h", g.hours).put("done", ach == null ? -1 : ach[0]).put("total", ach == null ? 0 : ach[1])); header(imgs, g.id); }
+        File f = new File(Draw.dir(c), g == null ? "steam_profile.steam" : "steam_game_" + g.id + ".steam");
+        java.nio.file.Files.write(f.toPath(), o.toString().getBytes("UTF-8"));
+        Draw.thumbs.remove(f.getName());
+        return f;
+    }
     static String base(String id) { return id.matches("\\d{17}") ? "https://steamcommunity.com/profiles/" + id : "https://steamcommunity.com/id/" + id; }
     static void load(String id) throws Exception {
-        List<Map<String, String>> l = parse(Main.get(base(id) + "/?xml=1"), "profile");
+        List<Map<String, String>> l = parse(fetch(base(id) + "/?xml=1"), "profile");
         if (l.isEmpty() || !l.get(0).containsKey("steamID64")) throw new Exception("профиль не найден");
         Map<String, String> m = l.get(0); Profile p = new Profile();
         p.id64 = m.get("steamID64").trim(); p.name = m.getOrDefault("steamID", "").trim(); p.avatar = m.getOrDefault("avatarFull", "").trim();
         p.state = m.getOrDefault("stateMessage", m.getOrDefault("onlineState", "")).replaceAll("<[^>]*>", " ").trim();
         List<Game> g = new ArrayList<>();
-        for (Map<String, String> r : parse(Main.get(base(p.id64) + "/games/?tab=all&xml=1"), "game")) {
+        for (Map<String, String> r : parse(fetch(base(p.id64) + "/games/?tab=all&xml=1"), "game")) {
             Game x = new Game(); x.id = r.getOrDefault("appID", "").trim(); x.name = r.getOrDefault("name", "").trim();
             try { x.hours = Double.parseDouble(r.getOrDefault("hoursOnRecord", "0").replace(",", "").trim()); } catch (Exception e) { x.hours = 0; }
             if (!x.id.isEmpty()) g.add(x);
@@ -53,7 +86,7 @@ class Steam {
     }
     static int[] achievements(String id64, String appid) {
         try {
-            List<Map<String, String>> l = parse(Main.get("https://steamcommunity.com/profiles/" + id64 + "/stats/" + appid + "/?xml=1"), "achievement");
+            List<Map<String, String>> l = parse(fetch("https://steamcommunity.com/profiles/" + id64 + "/stats/" + appid + "/?xml=1"), "achievement");
             int done = 0; for (Map<String, String> a : l) if ("1".equals(a.get("@closed"))) done++;
             return l.isEmpty() ? null : new int[] {done, l.size()};
         } catch (Exception e) { return null; }
