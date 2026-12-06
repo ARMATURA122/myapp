@@ -46,7 +46,7 @@ public class Main extends Activity {
             wl.preferredDisplayModeId = best.getModeId();
         } catch (Exception ignored) { } getWindow().setAttributes(wl);
         Draw.refresh(this); rebind();
-        if (getIntent().getBooleanExtra("clock", false)) clock(); else if (getIntent().getBooleanExtra("phone", false)) phone(); else if (id != 0) home(); else dashboard();
+        if (getIntent().getBooleanExtra("clock", false)) clock(); else if (getIntent().getBooleanExtra("phone", false)) phone(); else home();
     }
     int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
     void toast(String m) { Toast.makeText(this, m, Toast.LENGTH_LONG).show(); }
@@ -69,11 +69,11 @@ public class Main extends Activity {
         hs = new HorizontalScrollView(this); hs.setHorizontalScrollBarEnabled(false); root.addView(hs, -1, -2);
         int nx = navX; hs.post(() -> hs.scrollTo(nx, 0));
         LinearLayout nav = new LinearLayout(this); nav.setPadding(dp(8), dp(4), dp(8), dp(6)); hs.addView(nav);
-        String[] tn = {"Главная", "Виджеты", "Символы", "Часы", "Отпечаток", "Островок", "Обои", "Виджеты экрана", "Погода", "Зарядка", "Экран блок.", "Steam", "Телефон", "Настройки"};
-        int[] tp = {14, 0, 10, 4, 3, 5, 6, 9, 11, 12, 8, 15, 7, 2};
-        Runnable[] ta = {this::dashboard, this::home, this::symbols, this::clock, this::finger, this::island, this::wallpapers, this::layers, this::snow, this::charging, this::lock, this::steamTab, this::phone, this::settings};
+        String[] tn = {"Виджеты", "Символы", "Часы", "Отпечаток", "Островок", "Обои", "Виджеты экрана", "Погода", "Зарядка", "Экран блок.", "Steam", "Телефон", "Настройки"};
+        int[] tp = {0, 10, 4, 3, 5, 6, 9, 11, 12, 8, 15, 7, 2};
+        Runnable[] ta = {this::home, this::symbols, this::clock, this::finger, this::island, this::wallpapers, this::layers, this::snow, this::charging, this::lock, this::steamTab, this::phone, this::settings};
         for (int i = 0; i < tn.length; i++) {
-            TextView t = button(nav, tn[i], p == tp[i] || p == 1 && i == 1, ta[i]);
+            TextView t = button(nav, tn[i], p == tp[i] || p == 1 && i == 0, ta[i]);
             t.setTextSize(13); t.setLayoutParams(new LinearLayout.LayoutParams(dp(104), dp(48)));
         }
         setContentView(root);
@@ -963,122 +963,7 @@ public class Main extends Activity {
         }
         box = main;
     }
-    // ===== главная в виде коллажа =====
     LinearLayout rootView;
-    static class Collage extends Drawable {
-        final Bitmap[] b = new Bitmap[6]; final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-        final int[][] cols = {{0xFFFF8C50, 0xFF781E78}, {0xFF145A46, 0xFF3CA078}, {0xFF283CA0, 0xFF965ADC}, {0xFFE65A78, 0xFF5A1E64}, {0xFF1E78AA, 0xFF14326E}, {0xFFC8AA5A, 0xFF6E3C46}};
-        @Override public void draw(Canvas cv) {
-            Rect r = getBounds(); int cw = r.width() / 2, ch = r.height() / 3;
-            for (int i = 0; i < 6; i++) {
-                Rect cell = new Rect((i % 2) * cw, (i / 2) * ch, (i % 2 + 1) * cw, (i / 2 + 1) * ch);
-                if (b[i] != null) {
-                    float k = Math.max(cell.width() / (float) b[i].getWidth(), cell.height() / (float) b[i].getHeight());
-                    int w = (int) (cell.width() / k), h = (int) (cell.height() / k), x = (b[i].getWidth() - w) / 2, y = (b[i].getHeight() - h) / 2;
-                    p.setShader(null); cv.drawBitmap(b[i], new Rect(x, y, x + w, y + h), cell, p);
-                } else { p.setShader(new LinearGradient(cell.left, cell.top, cell.right, cell.bottom, cols[i][0], cols[i][1], Shader.TileMode.CLAMP)); cv.drawRect(cell, p); p.setShader(null); }
-            }
-            p.setColor(0xB00D0714); cv.drawRect(r, p);
-        }
-        @Override public void setAlpha(int a) { }
-        @Override public void setColorFilter(ColorFilter f) { }
-        @Override public int getOpacity() { return PixelFormat.OPAQUE; }
-    }
-    static class Ring extends View {
-        int level = 50; final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        Ring(Context c) { super(c); }
-        @Override protected void onDraw(Canvas cv) {
-            float w = getWidth(), h = getHeight(), r = Math.min(w, h) * .4f, cx = w / 2, cy = h / 2, sw = r * .22f;
-            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(sw); p.setStrokeCap(Paint.Cap.ROUND);
-            p.setColor(0xFF3C2864); cv.drawCircle(cx, cy, r, p); p.setColor(0xFF33FF88); cv.drawArc(cx - r, cy - r, cx + r, cy + r, -90, 360f * level / 100, false, p);
-            p.setStyle(Paint.Style.FILL); p.setColor(Color.WHITE); p.setTextAlign(Paint.Align.CENTER); p.setTypeface(Typeface.DEFAULT_BOLD); p.setTextSize(r * .7f);
-            cv.drawText(level + "%", cx, cy + r * .25f, p);
-        }
-    }
-    static class TileIcon extends View {
-        int type; final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        TileIcon(Context c, int type) { super(c); this.type = type; }
-        @Override protected void onDraw(Canvas cv) {
-            float u = Math.min(getWidth(), getHeight()) / 24f; cv.translate((getWidth() - 24 * u) / 2, (getHeight() - 24 * u) / 2); cv.scale(u, u);
-            p.setStyle(Paint.Style.FILL); p.setColor(0xFFC4B5FD); p.setStrokeWidth(1.6f); p.setStrokeCap(Paint.Cap.ROUND);
-            switch (type) {
-                case 0: for (int k = 0; k < 3; k++) { double a = k * Math.PI / 3; cv.drawLine(12 + 9 * (float) Math.cos(a), 12 + 9 * (float) Math.sin(a), 12 - 9 * (float) Math.cos(a), 12 - 9 * (float) Math.sin(a), p); } break;
-                case 1: p.setStyle(Paint.Style.FILL); cv.drawOval(3, 3, 21, 13, p); p.setStyle(Paint.Style.STROKE); for (int k = 0; k < 3; k++) cv.drawLine(7 + k * 5, 16, 5 + k * 5, 21, p); break;
-                case 2: { android.graphics.Path m = new android.graphics.Path(), c = new android.graphics.Path(); m.addCircle(12, 12, 9, android.graphics.Path.Direction.CW); c.addCircle(17, 9, 8, android.graphics.Path.Direction.CW); m.op(c, android.graphics.Path.Op.DIFFERENCE); cv.drawPath(m, p); break; }
-                case 3: { android.graphics.Path b = new android.graphics.Path(); b.moveTo(13, 2); b.lineTo(5, 14); b.lineTo(11, 14); b.lineTo(9, 22); b.lineTo(19, 9); b.lineTo(13, 9); b.close(); cv.drawPath(b, p); break; }
-                case 4: cv.drawCircle(12, 12, 5, p); p.setStyle(Paint.Style.STROKE); for (int k = 0; k < 8; k++) { double a = k * Math.PI / 4; cv.drawLine(12 + 8 * (float) Math.cos(a), 12 + 8 * (float) Math.sin(a), 12 + 11 * (float) Math.cos(a), 12 + 11 * (float) Math.sin(a), p); } break;
-                case 5: p.setStyle(Paint.Style.STROKE); for (int r = 3; r <= 10; r += 3) cv.drawArc(12 - r, 13 - r * 1.2f, 12 + r, 13 + r * 1.2f, 200, 320, false, p); break;
-                default: p.setStyle(Paint.Style.STROKE); for (int k = 0; k < 3; k++) cv.drawRoundRect(3 + k * 3, 3 + k * 3, 14 + k * 3, 14 + k * 3, 3, 3, p);
-            }
-        }
-    }
-    LinearLayout tile(LinearLayout to, int w, int h, float weight, Runnable open) {
-        LinearLayout t = new LinearLayout(this); t.setOrientation(LinearLayout.VERTICAL); t.setPadding(dp(14), dp(10), dp(14), dp(10));
-        t.setBackground(shape(0xCC1A1126, 0xFF3A2757)); t.setOnClickListener(v -> open.run());
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(w, h, weight); lp.setMargins(dp(5), dp(5), dp(5), dp(5)); to.addView(t, lp); return t;
-    }
-    void dashboard() {
-        screen(14, "Мой экран");
-        Collage col = new Collage();
-        for (int i = 0; i < 6; i++) { File f = new File(getFilesDir(), "collage" + i); if (f.exists()) col.b[i] = Draw.load(f, 500); }
-        rootView.setBackground(col);
-        LinearLayout clk = tile(box, -1, dp(140), 0, this::clock);
-        TextView time = new TextView(this); time.setTextColor(Color.WHITE); time.setTextSize(54); time.setTypeface(Typeface.DEFAULT_BOLD); clk.addView(time);
-        TextView date = new TextView(this); date.setTextColor(0xFFC4B5FD); date.setTextSize(15); clk.addView(date);
-        LinearLayout r1 = new LinearLayout(this); box.addView(r1, -1, dp(170));
-        LinearLayout wx = tile(r1, 0, -1, 1, this::snow);
-        TileIcon wic = new TileIcon(this, 4); wx.addView(wic, dp(44), dp(44));
-        TextView wt = new TextView(this); wt.setTextColor(Color.WHITE); wt.setTextSize(14); wx.addView(wt);
-        LinearLayout chg = tile(r1, 0, -1, 1, this::charging);
-        Ring ring = new Ring(this); chg.addView(ring, -1, dp(100));
-        TextView ct = new TextView(this); ct.setTextColor(0xFF33FF88); ct.setTextSize(13); ct.setGravity(Gravity.CENTER); chg.addView(ct, -1, -2);
-        LinearLayout isl = tile(box, -1, dp(120), 0, this::island); isl.setGravity(Gravity.CENTER);
-        FrameLayout slot = new FrameLayout(this); isl.addView(slot, -1, -1);
-        LinearLayout r2 = new LinearLayout(this); box.addView(r2, -1, dp(120));
-        String[] sn = {"Снег", "Отпечаток", "Слои"}; Runnable[] sa = {this::snow, this::finger, this::layers};
-        for (int i = 0; i < 3; i++) {
-            LinearLayout t = tile(r2, 0, -1, 1, sa[i]); t.setGravity(Gravity.CENTER);
-            t.addView(new TileIcon(this, i == 0 ? 0 : i == 1 ? 5 : 6), dp(40), dp(40));
-            TextView n = new TextView(this); n.setText(sn[i]); n.setTextColor(Color.WHITE); n.setTextSize(13); n.setGravity(Gravity.CENTER); t.addView(n);
-        }
-        LinearLayout mt = tile(box, -1, -2, 0, this::island);
-        TextView mh = new TextView(this); mh.setTextColor(Color.WHITE); mh.setTextSize(16); mh.setTypeface(Typeface.DEFAULT_BOLD); mt.addView(mh);
-        TextView[] ml = new TextView[3];
-        for (int i = 0; i < 3; i++) { ml[i] = new TextView(this); ml[i].setTextColor(0xFFDDD0F5); ml[i].setTextSize(13); ml[i].setSingleLine(); ml[i].setEllipsize(android.text.TextUtils.TruncateAt.END); ml[i].setPadding(0, dp(4), 0, 0); mt.addView(ml[i]); }
-        LinearLayout row = new LinearLayout(this); box.addView(row, -1, -2);
-        button(row, "Фото для фона", false, () -> new AlertDialog.Builder(this).setTitle("Какая плитка фона").setItems(
-            new String[] {"Фото 1", "Фото 2", "Фото 3", "Фото 4", "Фото 5", "Фото 6", "Убрать все фото"}, (dd, which) -> {
-                if (which < 6) pick(10 + which);
-                else { for (int i = 0; i < 6; i++) new File(getFilesDir(), "collage" + i).delete(); dashboard(); }
-            }).show());
-        int[] n = {0};
-        tick = () -> {
-            java.util.Date now = new java.util.Date();
-            time.setText(new java.text.SimpleDateFormat("HH:mm").format(now));
-            date.setText(new java.text.SimpleDateFormat("EEEE, d MMMM", java.util.Locale.getDefault()).format(now));
-            int ef = Weather.effect(this);
-            wic.type = ef == 0 ? 0 : ef == 1 ? 1 : ef == 2 ? 2 : ef == 3 ? 3 : 4; wic.invalidate();
-            wt.setText(Weather.code < 0 && !Draw.prefs(this).getBoolean("wxon", false) ? "Погода выключена, нажми чтобы настроить" : Weather.info);
-            Intent b = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
-            if (b != null) {
-                ring.level = b.getIntExtra("level", 0) * 100 / Math.max(1, b.getIntExtra("scale", 100)); ring.invalidate();
-                String inf = b.getIntExtra("plugged", 0) != 0 ? Draw.chargeInfo(this) : ""; ct.setText(inf.isEmpty() ? (b.getIntExtra("plugged", 0) != 0 ? "заряжается" : "не заряжается") : inf);
-            }
-            if (n[0]++ % 3 == 0) {
-                IslandView.Data d = new IslandView.Data(); d.music = true; d.title = "Ничего не играет";
-                if (Island.live != null && Island.live.player != null) {
-                    android.media.MediaMetadata md = Island.live.player.getMetadata();
-                    if (md != null && md.getString(android.media.MediaMetadata.METADATA_KEY_TITLE) != null) { d.title = md.getString(android.media.MediaMetadata.METADATA_KEY_TITLE); d.playing = Island.live.playing(Island.live.player); }
-                }
-                slot.removeAllViews(); slot.addView(IslandView.build(this, d), new FrameLayout.LayoutParams(IslandView.width(this, false), -2, Gravity.CENTER));
-            }
-            java.util.List<IslandView.Msg> ms = Island.live == null ? new java.util.ArrayList<>() : Island.live.msgs;
-            mh.setText("Сообщения · " + ms.size());
-            for (int i = 0; i < 3; i++) ml[i].setText(i < ms.size() ? ms.get(i).app + " · " + ms.get(i).title + ": " + ms.get(i).text : (i == 0 && ms.isEmpty() ? "Пока нет сообщений. Включи их в «Островок»." : ""));
-            if (page == 14 && time.isAttachedToWindow()) h.postDelayed(tick, 1000);
-        };
-        h.post(tick);
-    }
     // скрипт проверяется до добавления, чтобы битый файл не ломал список виджетов
     void checkAndAdd(File f) {
         toast("Проверяю файл...");
@@ -1106,8 +991,8 @@ public class Main extends Activity {
             if (code == 1 && !gif) { checkAndAdd(f); return; }
             toast("Добавлено");
         } catch (Exception e) { toast(e.toString()); }
-        Draw.refresh(this); if (code >= 10) dashboard(); else if (code == 5) wallpapers(); else if (code == 6) symbols(); else if (code == 7) island(); else if (code > 2) clock(); else home();
+        Draw.refresh(this); if (code == 5) wallpapers(); else if (code == 6) symbols(); else if (code == 7) island(); else if (code > 2) clock(); else home();
     }
-    @Override public void onBackPressed() { if (page != 14) dashboard(); else super.onBackPressed(); }
+    @Override public void onBackPressed() { if (page != 0) home(); else super.onBackPressed(); }
     @Override protected void onDestroy() { h.removeCallbacksAndMessages(null); work.shutdownNow(); super.onDestroy(); }
 }
