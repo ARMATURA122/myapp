@@ -890,7 +890,13 @@ public class Main extends Activity {
     // вход делается на сайте Steam: приложение не видит пароль, а получает только номер аккаунта
     void steamLogin() {
         android.webkit.WebView wv = new android.webkit.WebView(this); wv.getSettings().setJavaScriptEnabled(true); wv.getSettings().setDomStorageEnabled(true);
+        // защита Steam блокирует стандартный агент WebView («wv»), поэтому представляемся обычным Chrome
+        wv.getSettings().setUserAgentString("Mozilla/5.0 (Linux; Android 14; moto g54 5G) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36");
         wv.setWebViewClient(new android.webkit.WebViewClient() {
+            @Override public void onPageFinished(android.webkit.WebView v, String u) {
+                String t = String.valueOf(v.getTitle());
+                if (t.contains("Access Denied") || t.contains("Denied")) toast("Steam не пускает вход внутри приложения. Подключись по ссылке на профиль");
+            }
             @Override public boolean shouldOverrideUrlLoading(android.webkit.WebView v, android.webkit.WebResourceRequest r) { return steamUrl(r.getUrl().toString()); }
             @Override public void onPageStarted(android.webkit.WebView v, String u, Bitmap f) { steamUrl(u); }
         });
