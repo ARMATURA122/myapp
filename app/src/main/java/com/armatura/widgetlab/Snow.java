@@ -9,6 +9,7 @@ public class Snow extends View {
     float[] x = new float[0], y, r, v, ph; int n; long last, nextFlash; float flash; boolean demo;
     final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG); final java.util.Random rnd = new java.util.Random();
     public Snow(Context c) { super(c); p.setTextAlign(Paint.Align.CENTER); }
+    void next(boolean light) { if (light) postInvalidateDelayed(66); else postInvalidateOnAnimation(); }
     void init(int count) {
         n = count; x = new float[n]; y = new float[n]; r = new float[n]; v = new float[n]; ph = new float[n];
         for (int i = 0; i < n; i++) { x[i] = rnd.nextFloat() * getWidth(); y[i] = rnd.nextFloat() * getHeight(); r[i] = rnd.nextFloat(); v[i] = 40 + rnd.nextFloat() * 80; ph[i] = rnd.nextFloat() * 6.28f; }
@@ -18,7 +19,9 @@ public class Snow extends View {
         int mode = Weather.effect(getContext());
         if (demo) { int f = s.getInt("wxforce", 0); mode = f > 0 ? f - 1 : mode >= 0 ? mode : 0; }
         if (getWidth() == 0 || mode < 0) { postInvalidateDelayed(400); return; }
+        boolean light = Draw.saverFast(getContext());
         int amount = s.getInt("snamount", 120);
+        if (light) amount = Math.min(amount, 40);
         if (n != amount) init(amount);
         float d = getResources().getDisplayMetrics().density, speed = s.getInt("snspeed", 100) / 100f, wind = s.getInt("snwind", 20) / 100f;
         float size = s.getInt("snsize", 4) * d; int shape = s.getInt("snshape", 0), alpha = s.getInt("snopacity", 85) * 255 / 100;
@@ -35,7 +38,7 @@ public class Snow extends View {
             p.setAlpha(255); p.setShader(new RadialGradient(cx, cy, R * 3, 0x55FFF4D6, 0, Shader.TileMode.CLAMP)); cv.drawCircle(cx, cy, R * 3, p); p.setShader(null);
             Path moon = new Path(), cut = new Path(); moon.addCircle(cx, cy, R, Path.Direction.CW); cut.addCircle(cx + R * .5f, cy - R * .18f, R * .88f, Path.Direction.CW);
             moon.op(cut, Path.Op.DIFFERENCE); p.setColor(0xFFFFF1C9); p.setAlpha((int) Math.max(120, alpha)); cv.drawPath(moon, p);
-            postInvalidateOnAnimation(); return;
+            next(light); return;
         }
         if (mode == 3 && now > nextFlash) { flash = 1; nextFlash = now + 2500 + rnd.nextInt(7000); }
         if (flash > 0) { cv.drawColor(Color.argb((int) (flash * 110), 255, 255, 255)); flash -= dt * 3; }
@@ -58,6 +61,6 @@ public class Snow extends View {
                 p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(d * (.8f + r[i])); cv.drawLine(x[i], y[i], x[i] - dx, y[i] - len, p);
             }
         }
-        postInvalidateOnAnimation();
+        next(light);
     }
 }

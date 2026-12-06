@@ -1,0 +1,91 @@
+package com.armatura.widgetlab;
+import android.content.Context;
+import android.graphics.*;
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
+import java.util.*;
+import org.xmlpull.v1.XmlPullParser;
+// данные Steam берутся из публичных страниц профиля (xml), поэтому профиль и данные об играх должны быть открыты
+class Steam {
+    static class Game { String id, name; double hours; }
+    static class Profile { String id64, name, avatar, state; }
+    static volatile Profile me; static volatile String error; static volatile boolean loading;
+    static final List<Game> games = Collections.synchronizedList(new ArrayList<>());
+    static List<Map<String, String>> parse(byte[] xml, String tag) throws Exception {
+        XmlPullParser x = android.util.Xml.newPullParser(); x.setInput(new ByteArrayInputStream(xml), "UTF-8");
+        List<Map<String, String>> out = new ArrayList<>(); Map<String, String> cur = null; String name = null; int depth = 0, curDepth = -1;
+        for (int ev = x.getEventType(); ev != XmlPullParser.END_DOCUMENT; ev = x.next()) {
+            if (ev == XmlPullParser.START_TAG) {
+                depth++;
+                if (cur == null && x.getName().equals(tag)) { cur = new HashMap<>(); curDepth = depth; for (int i = 0; i < x.getAttributeCount(); i++) cur.put("@" + x.getAttributeName(i), x.getAttributeValue(i)); }
+                else if (cur != null && depth == curDepth + 1) name = x.getName();
+            } else if (ev == XmlPullParser.TEXT && cur != null && name != null) cur.put(name, cur.getOrDefault(name, "") + x.getText());
+            else if (ev == XmlPullParser.END_TAG) { if (cur != null && depth == curDepth) { out.add(cur); cur = null; } name = null; depth--; }
+        }
+        return out;
+    }
+    static String base(String id) { return id.matches("\\d{17}") ? "https://steamcommunity.com/profiles/" + id : "https://steamcommunity.com/id/" + id; }
+    static void load(String id) throws Exception {
+        List<Map<String, String>> l = parse(Main.get(base(id) + "/?xml=1"), "profile");
+        if (l.isEmpty() || !l.get(0).containsKey("steamID64")) throw new Exception("профиль не найден");
+        Map<String, String> m = l.get(0); Profile p = new Profile();
+        p.id64 = m.get("steamID64").trim(); p.name = m.getOrDefault("steamID", "").trim(); p.avatar = m.getOrDefault("avatarFull", "").trim();
+        p.state = m.getOrDefault("stateMessage", m.getOrDefault("onlineState", "")).replaceAll("<[^>]*>", " ").trim();
+        List<Game> g = new ArrayList<>();
+        for (Map<String, String> r : parse(Main.get(base(p.id64) + "/games/?tab=all&xml=1"), "game")) {
+            Game x = new Game(); x.id = r.getOrDefault("appID", "").trim(); x.name = r.getOrDefault("name", "").trim();
+            try { x.hours = Double.parseDouble(r.getOrDefault("hoursOnRecord", "0").replace(",", "").trim()); } catch (Exception e) { x.hours = 0; }
+            if (!x.id.isEmpty()) g.add(x);
+        }
+        Collections.sort(g, (a, b) -> Double.compare(b.hours, a.hours));
+        games.clear(); games.addAll(g); me = p;
+        if (g.isEmpty()) error = "Список игр пуст: открой в Steam «Данные об играх» для всех";
+    }
+    static int[] achievements(String id64, String appid) {
+        try {
+            List<Map<String, String>> l = parse(Main.get("https://steamcommunity.com/profiles/" + id64 + "/stats/" + appid + "/?xml=1"), "achievement");
+            int done = 0; for (Map<String, String> a : l) if ("1".equals(a.get("@closed"))) done++;
+            return l.isEmpty() ? null : new int[] {done, l.size()};
+        } catch (Exception e) { return null; }
+    }
+    static Bitmap bmp(String url) {
+        try { byte[] d = Main.get(url); return BitmapFactory.decodeByteArray(d, 0, d.length); } catch (Exception e) { return null; }
+    }
+    static String fmt(double h) { return String.format(Locale.US, h >= 100 ? "%.0f" : "%.1f", h); }
+    // карточка сохраняется картинкой в «Виджеты», её можно поставить на экран, в слои или на обои
+    static File card(Context c, Profile p, Game g, int[] ach) throws Exception {
+        int W = 920, H = 460; Bitmap out = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888); Canvas cv = new Canvas(out); Paint pt = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        android.graphics.Path clip = new android.graphics.Path(); clip.addRoundRect(new RectF(0, 0, W, H), 48, 48, android.graphics.Path.Direction.CW); cv.clipPath(clip);
+        cv.drawColor(0xFF1A1126);
+        Bitmap hd = g == null ? null : bmp("https://cdn.cloudflare.steamstatic.com/steam/apps/" + g.id + "/header.jpg");
+        if (hd != null) { float k = Math.max(W / (float) hd.getWidth(), H / (float) hd.getHeight()); cv.drawBitmap(hd, null, new RectF((W - hd.getWidth() * k) / 2, (H - hd.getHeight() * k) / 2, (W + hd.getWidth() * k) / 2, (H + hd.getHeight() * k) / 2), pt); }
+        pt.setShader(new LinearGradient(0, 0, 0, H, 0x330D0714, 0xEE0D0714, Shader.TileMode.CLAMP)); cv.drawRect(0, 0, W, H, pt); pt.setShader(null);
+        Bitmap av = p == null || p.avatar == null || p.avatar.isEmpty() ? null : bmp(p.avatar);
+        pt.setTypeface(Typeface.DEFAULT_BOLD); pt.setColor(Color.WHITE);
+        if (g != null) {
+            pt.setTextSize(54); String n = g.name.length() > 26 ? g.name.substring(0, 25) + "…" : g.name; cv.drawText(n, 44, H - 175, pt);
+            pt.setTextSize(40); pt.setColor(0xFFC4B5FD); cv.drawText(fmt(g.hours) + " ч в игре", 44, H - 120, pt);
+            if (ach != null && ach[1] > 0) {
+                pt.setTextSize(30); pt.setColor(Color.WHITE); cv.drawText("Достижения " + ach[0] + " / " + ach[1], 44, H - 78, pt);
+                pt.setColor(0x55FFFFFF); cv.drawRoundRect(44, H - 62, W - 44, H - 46, 8, 8, pt);
+                pt.setColor(0xFF8B5CF6); cv.drawRoundRect(44, H - 62, 44 + (W - 88) * ach[0] / (float) ach[1], H - 46, 8, 8, pt);
+            }
+        } else if (p != null) {
+            pt.setTextSize(64); cv.drawText(p.name, 260, 130, pt);
+            pt.setTextSize(34); pt.setColor(0xFFC4B5FD); cv.drawText(p.state.isEmpty() ? "Steam" : p.state, 260, 185, pt);
+            double total = 0; for (Game x : games) total += x.hours;
+            pt.setTextSize(44); pt.setColor(Color.WHITE); cv.drawText("Игр: " + games.size(), 44, H - 150, pt); cv.drawText("Часов: " + fmt(total), 44, H - 90, pt);
+        }
+        if (av != null) {
+            int r = g == null ? 90 : 36, cx = g == null ? 44 + r + 6 : W - 44 - r, cy = g == null ? 44 + r + 6 : H - 44 - r;
+            BitmapShader sh = new BitmapShader(Bitmap.createScaledBitmap(av, r * 2, r * 2, true), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+            Matrix mt = new Matrix(); mt.setTranslate(cx - r, cy - r); sh.setLocalMatrix(mt); pt.setShader(sh); cv.drawCircle(cx, cy, r, pt); pt.setShader(null);
+        }
+        File f = new File(Draw.dir(c), g == null ? "steam_profile.png" : "game_" + g.id + ".png");
+        try (OutputStream o = new FileOutputStream(f)) { out.compress(Bitmap.CompressFormat.PNG, 100, o); }
+        Draw.stills.remove(f.getName()); Draw.thumbs.remove(f.getName());
+        return f;
+    }
+}

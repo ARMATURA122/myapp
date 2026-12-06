@@ -35,7 +35,7 @@ class IslandView {
         ScrollView sv = new ScrollView(c); LinearLayout col = new LinearLayout(c); col.setOrientation(LinearLayout.VERTICAL); sv.addView(col);
         for (Msg m : d.list) {
             LinearLayout row = new LinearLayout(c); row.setPadding(0, dp(den, 6), 0, dp(den, 6));
-            ImageView ic = new ImageView(c); if (m.icon != null) ic.setImageBitmap(m.icon); else ic.setImageResource(R.drawable.icon);
+            ImageView ic = new ImageView(c); ic.setImageBitmap(m.icon != null ? m.icon : placeholder(m.app));
             row.addView(ic, new LinearLayout.LayoutParams(dp(den, 38), dp(den, 38)));
             LinearLayout tc = new LinearLayout(c); tc.setOrientation(LinearLayout.VERTICAL); tc.setPadding(dp(den, 10), 0, 0, 0);
             TextView a = txt(c, m.app + (m.title.isEmpty() ? "" : " · " + m.title), 12, tx & 0xCCFFFFFF | 0xCC000000, den, true); a.setSingleLine();
@@ -111,6 +111,18 @@ class IslandView {
         @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
     }
     static Bitmap photo; static long photoTime;
+    // если обложки нет, рисуется своя: цвета зависят от названия, а не иконка приложения
+    static Bitmap placeholder(String s) {
+        String t = s == null ? "" : s.contains(" · ") ? s.substring(s.lastIndexOf(" · ") + 3) : s;
+        int hash = t.hashCode(); float hue = Math.abs(hash % 360);
+        Bitmap b = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888); Canvas cv = new Canvas(b); Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setShader(new LinearGradient(0, 0, 96, 96, Color.HSVToColor(new float[] {hue, .65f, .85f}), Color.HSVToColor(new float[] {(hue + 50) % 360, .8f, .45f}), Shader.TileMode.CLAMP));
+        cv.drawRoundRect(0, 0, 96, 96, 20, 20, p); p.setShader(null);
+        p.setColor(0xDDFFFFFF); p.setTextAlign(Paint.Align.CENTER); p.setTypeface(Typeface.DEFAULT_BOLD); p.setTextSize(52);
+        String ch = t.isEmpty() ? "♪" : t.substring(0, 1).toUpperCase(); if (!Character.isLetterOrDigit(ch.charAt(0))) ch = "♪";
+        cv.drawText(ch, 48, 68, p);
+        return b;
+    }
     static int dp(float den, float v) { return (int) (v * den); }
     static int width(Context c, boolean open) {
         SharedPreferences s = Draw.prefs(c);
@@ -146,7 +158,7 @@ class IslandView {
         LinearLayout top = new LinearLayout(c); top.setGravity(Gravity.CENTER_VERTICAL); v.addView(top, -1, d.noteFull ? -2 : dp(den, d.open ? 48 : 24));
         if (s.getInt("isart", 0) == 0 && (d.music || d.note)) {
             ImageView img = new ImageView(c); img.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            if (d.art != null) img.setImageBitmap(d.art); else img.setImageResource(R.drawable.icon);
+            img.setImageBitmap(d.art != null ? d.art : placeholder(d.title));
             top.addView(img, dp(den, d.open ? 44 : 22), dp(den, d.open ? 44 : 22));
         }
         TextView t = new TextView(c); t.setText(d.note ? d.title + "\n" + d.artist : d.title == null ? "Музыка" : d.open && d.artist != null ? d.title + " · " + d.artist : d.title);

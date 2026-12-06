@@ -71,7 +71,7 @@ class Weather {
                 code = cur.getInt("weather_code"); day = cur.getInt("is_day"); last = System.currentTimeMillis();
                 s.edit().putInt("wxcode", code).putInt("wxday", day).putLong("wxat", last).apply();
                 info = p[2] + ": " + Math.round(cur.getDouble("temperature_2m")) + "° · " + name(code) + (day == 1 ? " · день" : " · ночь");
-            } catch (Exception e) { info = "Не вышло найти город или погоду: " + e.getMessage(); }
+            } catch (Exception e) { info = "Не вышло найти город или погоду: " + e.getMessage(); last = System.currentTimeMillis() - 25 * 60 * 1000; }
             busy = false;
             if (done != null) done.accept(info);
             if (Layers.live != null) Layers.live.eval();

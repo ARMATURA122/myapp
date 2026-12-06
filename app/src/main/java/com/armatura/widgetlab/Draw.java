@@ -15,6 +15,13 @@ class Draw {
     static int gk(Context c, String base, int def) { SharedPreferences s = prefs(c); return s.getInt(k(c, base), s.getInt(base, def)); }
     static String k(Context c, String base) { return land(c) ? base + "L" : base; }
     // экономия батареи: включена системная или заряд ниже порога без зарядки
+    static boolean lastLow; static boolean fastVal; static long fastAt;
+    // сохранённый результат на 2 секунды, чтобы не опрашивать систему каждый кадр
+    static boolean saverFast(Context c) {
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (now - fastAt > 2000) { fastAt = now; fastVal = saver(c); }
+        return fastVal;
+    }
     static boolean saver(Context c) {
         SharedPreferences sp = prefs(c);
         android.media.AudioManager am = c.getSystemService(android.media.AudioManager.class);
@@ -28,7 +35,8 @@ class Draw {
         Intent b = c.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
         if (b == null) return false;
         int lv = b.getIntExtra("level", 100) * 100 / Math.max(1, b.getIntExtra("scale", 100));
-        return lv <= prefs(c).getInt("savlvl", 20) && b.getIntExtra("plugged", 0) == 0;
+        boolean low = lv <= prefs(c).getInt("savlvl", 20) + (lastLow ? 2 : 0) && b.getIntExtra("plugged", 0) == 0;
+        lastLow = low; return low;
     }
     static String extrasCache = "{}"; static long extrasAt;
     // данные для скриптов: заряд, время, погода, играющий трек

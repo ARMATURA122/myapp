@@ -243,6 +243,26 @@ public class Island extends NotificationListenerService {
             lastLevel = lv;
         }
     };
+    final java.util.HashMap<String, Bitmap> artCache = new java.util.HashMap<>(); final java.util.HashSet<String> artLoading = new java.util.HashSet<>();
+    // обложка берётся из метаданных плеера, а если там только ссылка, она подгружается отдельно
+    Bitmap artOf(MediaMetadata m) {
+        if (m == null) return null;
+        for (String k : new String[] {MediaMetadata.METADATA_KEY_ALBUM_ART, MediaMetadata.METADATA_KEY_ART, MediaMetadata.METADATA_KEY_DISPLAY_ICON}) { Bitmap b = m.getBitmap(k); if (b != null) return b; }
+        for (String k : new String[] {MediaMetadata.METADATA_KEY_ALBUM_ART_URI, MediaMetadata.METADATA_KEY_ART_URI, MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI}) {
+            String u = m.getString(k); if (u == null || u.isEmpty()) continue;
+            Bitmap c = artCache.get(u); if (c != null) return c;
+            if (artLoading.add(u)) new Thread(() -> {
+                try {
+                    Bitmap b;
+                    if (u.startsWith("http")) { byte[] dt = Main.get(u); b = BitmapFactory.decodeByteArray(dt, 0, dt.length); }
+                    else try (java.io.InputStream in = getContentResolver().openInputStream(android.net.Uri.parse(u))) { b = BitmapFactory.decodeStream(in); }
+                    if (b != null) { if (artCache.size() > 20) artCache.clear(); artCache.put(u, Bitmap.createScaledBitmap(b, 256, 256, true)); h.post(this::update); }
+                } catch (Throwable ignored) { }
+                artLoading.remove(u);
+            }).start();
+        }
+        return null;
+    }
     String lastSig;
     void remove() {
         lastSig = null;
@@ -304,7 +324,7 @@ public class Island extends NotificationListenerService {
             d.battery = s.getBoolean("ishp", false) ? hp : -1;
             d.title = m != null ? m.getString(MediaMetadata.METADATA_KEY_TITLE) : fake ? "Название трека" : apps ? "Приложения" : null;
             d.artist = m == null ? (fake ? "Исполнитель" : null) : m.getString(MediaMetadata.METADATA_KEY_ARTIST);
-            d.art = m == null ? null : m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
+            d.art = artOf(m);
             d.progress = music && player != null ? progress() : fake ? .4f : -1;
             MediaController.TransportControls t = player == null ? null : player.getTransportControls();
             long dur = m == null ? 0 : m.getLong(MediaMetadata.METADATA_KEY_DURATION);

@@ -306,7 +306,7 @@ public class Layers extends AccessibilityService {
             // окно снега остаётся на месте, меняется только видимость, поэтому нет задержки и мигания
             if (snow != null) {
                 // при выключенном экране снег уже стоит видимым, поэтому на блокировке он появляется сразу
-                boolean vis = !edit && !saver && Weather.effect(this) >= 0 && (off ? sw != 1 : locked && !bouncer && sw != 1 || !locked && home && sw != 0);
+                boolean vis = !edit && !(saver && s.getInt("savemode", 0) == 1) && Weather.effect(this) >= 0 && (off ? sw != 1 : locked && !bouncer && sw != 1 || !locked && home && sw != 0);
                 int want = vis ? View.VISIBLE : View.INVISIBLE;
                 if (snow.getVisibility() != want) snow.setVisibility(want);
             }
