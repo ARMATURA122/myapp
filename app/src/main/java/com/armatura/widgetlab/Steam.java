@@ -13,16 +13,24 @@ class Steam {
     static class Profile { String id64, name, avatar, state; }
     static volatile Profile me; static volatile String error; static volatile boolean loading;
     static final List<Game> games = Collections.synchronizedList(new ArrayList<>());
+    static String unwrap(String v) {
+        v = v.trim();
+        if (v.startsWith("<![CDATA[")) v = v.replaceAll("(?s)^<!\\[CDATA\\[(.*?)\\]\\]>$", "$1");
+        return v.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&");
+    }
+    // XML у Steam бывает с ошибками (например, & в названиях игр), поэтому разбор сделан по шаблонам, а не строгим парсером
     static List<Map<String, String>> parse(byte[] xml, String tag) throws Exception {
-        XmlPullParser x = android.util.Xml.newPullParser(); x.setInput(new ByteArrayInputStream(xml), "UTF-8");
-        List<Map<String, String>> out = new ArrayList<>(); Map<String, String> cur = null; String name = null; int depth = 0, curDepth = -1;
-        for (int ev = x.getEventType(); ev != XmlPullParser.END_DOCUMENT; ev = x.next()) {
-            if (ev == XmlPullParser.START_TAG) {
-                depth++;
-                if (cur == null && x.getName().equals(tag)) { cur = new HashMap<>(); curDepth = depth; for (int i = 0; i < x.getAttributeCount(); i++) cur.put("@" + x.getAttributeName(i), x.getAttributeValue(i)); }
-                else if (cur != null && depth == curDepth + 1) name = x.getName();
-            } else if (ev == XmlPullParser.TEXT && cur != null && name != null) cur.put(name, cur.getOrDefault(name, "") + x.getText());
-            else if (ev == XmlPullParser.END_TAG) { if (cur != null && depth == curDepth) { out.add(cur); cur = null; } name = null; depth--; }
+        String src = new String(xml, "UTF-8");
+        List<Map<String, String>> out = new ArrayList<>();
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("<" + tag + "(\\s[^>]*)?>(.*?)</" + tag + ">", java.util.regex.Pattern.DOTALL).matcher(src);
+        java.util.regex.Pattern child = java.util.regex.Pattern.compile("<([A-Za-z0-9_]+)(?:\\s[^>]*)?>(.*?)</\\1>", java.util.regex.Pattern.DOTALL);
+        java.util.regex.Pattern attr = java.util.regex.Pattern.compile("(\\w+)=\"([^\"]*)\"");
+        while (m.find()) {
+            Map<String, String> r = new HashMap<>();
+            if (m.group(1) != null) { java.util.regex.Matcher a = attr.matcher(m.group(1)); while (a.find()) r.put("@" + a.group(1), a.group(2)); }
+            java.util.regex.Matcher c = child.matcher(m.group(2));
+            while (c.find()) if (!r.containsKey(c.group(1))) r.put(c.group(1), unwrap(c.group(2)));
+            out.add(r);
         }
         return out;
     }
