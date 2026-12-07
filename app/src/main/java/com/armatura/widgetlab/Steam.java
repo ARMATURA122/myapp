@@ -34,7 +34,7 @@ class Steam {
         }
         return out;
     }
-    static volatile String cookie;
+    static volatile String cookie, apiKey;
     // запросы идут от имени вошедшего аккаунта, если вход был через сайт Steam
     static byte[] fetch(String u) throws Exception {
         java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(u).openConnection();
@@ -68,28 +68,70 @@ class Steam {
         return f;
     }
     static String base(String id) { return id.matches("\\d{17}") ? "https://steamcommunity.com/profiles/" + id : "https://steamcommunity.com/id/" + id; }
+    static String unesc(String s) {
+        s = s.replace("&quot;", "\"").replace("&#39;", "'").replace("&apos;", "'").replace("&lt;", "<").replace("&gt;", ">");
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("&#(\\d+);").matcher(s); StringBuffer sb = new StringBuffer();
+        while (m.find()) m.appendReplacement(sb, java.util.regex.Matcher.quoteReplacement(String.valueOf((char) Integer.parseInt(m.group(1)))));
+        m.appendTail(sb); return sb.toString().replace("&amp;", "&");
+    }
+    static double hoursOf(String s) { try { return Double.parseDouble(s.replace(",", "").trim()); } catch (Exception e) { return 0; } }
+    // список игр берётся тремя способами по очереди: API-ключ, xml-страница, данные из html-страницы игр
+    static List<Game> loadGames(String id64, StringBuilder log) {
+        List<Game> out = new ArrayList<>();
+        if (apiKey != null && !apiKey.trim().isEmpty()) {
+            try {
+                org.json.JSONObject j = new org.json.JSONObject(new String(fetch("https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?key=" + apiKey.trim() + "&steamid=" + id64
+                    + "&include_appinfo=1&include_played_free_games=1&format=json"), "UTF-8")).getJSONObject("response");
+                org.json.JSONArray a = j.optJSONArray("games");
+                if (a != null) for (int i = 0; i < a.length(); i++) { org.json.JSONObject o = a.getJSONObject(i); Game x = new Game(); x.id = String.valueOf(o.getLong("appid")); x.name = o.optString("name"); x.hours = o.optLong("playtime_forever") / 60.0; out.add(x); }
+                if (!out.isEmpty()) return out; log.append("API: пусто; ");
+            } catch (Exception e) { log.append("API: ").append(e.getMessage()).append("; "); }
+        }
+        try {
+            for (Map<String, String> r : parse(fetch(base(id64) + "/games/?tab=all&xml=1"), "game")) {
+                Game x = new Game(); x.id = r.getOrDefault("appID", "").trim(); x.name = r.getOrDefault("name", "").trim(); x.hours = hoursOf(r.getOrDefault("hoursOnRecord", "0"));
+                if (!x.id.isEmpty()) out.add(x);
+            }
+            if (!out.isEmpty()) return out; log.append("xml: пусто; ");
+        } catch (Exception e) { log.append("xml: ").append(e.getMessage()).append("; "); }
+        try {
+            String html = new String(fetch(base(id64) + "/games/?tab=all&l=english"), "UTF-8");
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("data-profile-gameslist=\"([^\"]*)\"").matcher(html);
+            if (m.find()) {
+                org.json.JSONArray a = new org.json.JSONObject(unesc(m.group(1))).optJSONArray("rgGames");
+                if (a != null) for (int i = 0; i < a.length(); i++) {
+                    org.json.JSONObject o = a.getJSONObject(i); Game x = new Game(); x.id = String.valueOf(o.getLong("appid")); x.name = o.optString("name");
+                    x.hours = o.has("hours_forever") ? hoursOf(o.optString("hours_forever")) : o.optLong("playtime_forever") / 60.0; out.add(x);
+                }
+                if (out.isEmpty()) log.append("html: список пуст; ");
+            } else log.append("html: нет списка игр (профиль закрыт?); ");
+        } catch (Exception e) { log.append("html: ").append(e.getMessage()).append("; "); }
+        return out;
+    }
     static void load(String id) throws Exception {
         List<Map<String, String>> l = parse(fetch(base(id) + "/?xml=1"), "profile");
         if (l.isEmpty() || !l.get(0).containsKey("steamID64")) throw new Exception("профиль не найден");
         Map<String, String> m = l.get(0); Profile p = new Profile();
         p.id64 = m.get("steamID64").trim(); p.name = m.getOrDefault("steamID", "").trim(); p.avatar = m.getOrDefault("avatarFull", "").trim();
         p.state = m.getOrDefault("stateMessage", m.getOrDefault("onlineState", "")).replaceAll("<[^>]*>", " ").trim();
-        List<Game> g = new ArrayList<>();
-        for (Map<String, String> r : parse(fetch(base(p.id64) + "/games/?tab=all&xml=1"), "game")) {
-            Game x = new Game(); x.id = r.getOrDefault("appID", "").trim(); x.name = r.getOrDefault("name", "").trim();
-            try { x.hours = Double.parseDouble(r.getOrDefault("hoursOnRecord", "0").replace(",", "").trim()); } catch (Exception e) { x.hours = 0; }
-            if (!x.id.isEmpty()) g.add(x);
-        }
+        StringBuilder log = new StringBuilder(); List<Game> g = loadGames(p.id64, log);
         Collections.sort(g, (a, b) -> Double.compare(b.hours, a.hours));
         games.clear(); games.addAll(g); me = p;
-        if (g.isEmpty()) error = "Список игр пуст: открой в Steam «Данные об играх» для всех";
+        error = g.isEmpty() ? "Список игр пуст (" + log + "). Открой в Steam «Данные об играх» для всех или вставь свой API-ключ ниже." : null;
     }
+    static int count(String s, String what) { int n = 0, i = 0; while ((i = s.indexOf(what, i)) >= 0) { n++; i += what.length(); } return n; }
     static int[] achievements(String id64, String appid) {
         try {
             List<Map<String, String>> l = parse(fetch("https://steamcommunity.com/profiles/" + id64 + "/stats/" + appid + "/?xml=1"), "achievement");
             int done = 0; for (Map<String, String> a : l) if ("1".equals(a.get("@closed"))) done++;
-            return l.isEmpty() ? null : new int[] {done, l.size()};
-        } catch (Exception e) { return null; }
+            if (!l.isEmpty()) return new int[] {done, l.size()};
+        } catch (Exception ignored) { }
+        try {
+            String html = new String(fetch("https://steamcommunity.com/profiles/" + id64 + "/stats/" + appid + "/achievements/?l=english"), "UTF-8");
+            int rows = count(html, "achieveRow"), open = count(html, "achieveUnlockTime");
+            if (rows > 0) return new int[] {open, rows};
+        } catch (Exception ignored) { }
+        return null;
     }
     static Bitmap bmp(String url) {
         try { byte[] d = Main.get(url); return BitmapFactory.decodeByteArray(d, 0, d.length); } catch (Exception e) { return null; }

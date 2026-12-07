@@ -951,6 +951,17 @@ public class Main extends Activity {
         screen(15, "Steam");
         SharedPreferences p = Draw.prefs(this); String id = p.getString("stid", "");
         if (Steam.cookie == null) Steam.cookie = p.getString("stcookie", null);
+        Steam.apiKey = p.getString("stkey", "");
+        ImageView pv = new ImageView(this); pv.setBackground(shape(0xFF0A0612, 0xFF3A2757)); pv.setScaleType(ImageView.ScaleType.FIT_CENTER); box.addView(pv, -1, dp(210));
+        label(box, "Пример: так выглядит виджет с твоими настройками рамки и фона. Нажми на картинку, чтобы переключить профиль и игру.", 13);
+        boolean[] gm = {false}; pv.setOnClickListener(v -> gm[0] = !gm[0]);
+        tick = () -> work.execute(() -> {
+            try {
+                Bitmap bm = SteamWidget.sample(this, SystemClock.elapsedRealtime() / 1000.0, gm[0], 720, 420);
+                h.post(() -> { if (page == 15 && pv.isAttachedToWindow()) { pv.setImageBitmap(bm); h.postDelayed(tick, 50); } });
+            } catch (Throwable ignored) { }
+        });
+        h.post(tick);
         LinearLayout main = box; box = card("Аккаунт");
         label(box, id.isEmpty() ? "Не подключён" : Steam.me != null ? Steam.me.name + (Steam.me.state.isEmpty() ? "" : " · " + Steam.me.state) : Steam.error != null ? Steam.error : "Загружаю профиль...", 15);
         button(box, "Войти через сайт Steam", true, this::steamLogin);
@@ -960,6 +971,9 @@ public class Main extends Activity {
             p.edit().remove("stid").remove("stcookie").apply(); Steam.me = null; Steam.cookie = null; Steam.games.clear(); Steam.error = null;
             android.webkit.CookieManager.getInstance().removeAllCookies(null); steamTab();
         });
+        EditText key = field(p.getString("stkey", "")); key.setHint("API-ключ Steam (необязательно)");
+        button(box, "Сохранить ключ и обновить", false, () -> { p.edit().putString("stkey", key.getText().toString().trim()).apply(); Steam.me = null; Steam.error = null; steamTab(); });
+        label(box, "Ключ берётся на steamcommunity.com/dev/apikey. С ним список игр и часы приходят надёжнее.", 13);
         label(box, "Вход идёт на сайте Steam, пароль приложение не видит. После входа оно сохраняет только номер аккаунта и сессию на этом телефоне.", 13);
         if (!id.isEmpty() && Steam.me == null && Steam.error == null) loadSteam(id);
         if (Steam.me != null) {

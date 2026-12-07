@@ -35,8 +35,16 @@ class SteamWidget {
         if (glow) p.setShadowLayer(d * .08f, 0, 0, accent | 0xFF000000);
         cv.drawCircle(cx, cy, d / 2, p); p.clearShadowLayer(); p.setStyle(Paint.Style.FILL);
     }
-    static void draw(Context c, String name, double t, Canvas cv, int W, int H) throws Exception {
-        JSONObject o = json(c, name); SharedPreferences s = Draw.prefs(c);
+    static void draw(Context c, String name, double t, Canvas cv, int W, int H) throws Exception { draw(c, json(c, name), t, cv, W, H); }
+    // пример для вкладки Steam: рисуется теми же настройками, что и настоящий виджет
+    static Bitmap sample(Context c, double t, boolean game, int W, int H) throws Exception {
+        JSONObject o = new JSONObject().put("name", "Player").put("state", "В сети").put("games", 128).put("hours", 2431.5)
+            .put("top", new JSONArray().put(new JSONObject().put("id", "0").put("name", "Dungeon Quest").put("h", 612.4)));
+        if (game) o.put("game", new JSONObject().put("id", "0").put("name", "Cyber Racers").put("h", 412.3).put("done", 34).put("total", 50));
+        Bitmap b = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888); draw(c, o, t, new Canvas(b), W, H); return b;
+    }
+    static void draw(Context c, JSONObject o, double t, Canvas cv, int W, int H) throws Exception {
+        SharedPreferences s = Draw.prefs(c);
         int accent = Color.parseColor(s.getString("stcol", "#8b5cf6")) & 0xFFFFFF, frame = s.getInt("stframe", 0), bg = s.getInt("stbg", 0);
         float tau = 6.2831855f, ph = (float) ((t % 6) / 6.0), m = Math.min(W, H), rad = m * .09f;
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG); RectF full = new RectF(0, 0, W, H);
@@ -66,7 +74,7 @@ class SteamWidget {
             float tx = wide ? ax + d + pad : W / 2f, tw = wide ? W - tx - pad : W - 2 * pad, ty = wide ? H * .32f : ay + d + pad + m * .1f;
             text(cv, p, o.optString("name"), tx, ty, m * .12f, tw, Color.WHITE);
             text(cv, p, o.optString("state"), tx, ty + m * .09f, m * .06f, tw, 0xFFC4B5FD);
-            text(cv, p, "Игр: " + o.optInt("games") + " · Часов: " + hrs(o.optDouble("hours")), tx, ty + m * .19f, m * .07f, tw, Color.WHITE);
+            if (o.optInt("games") > 0) text(cv, p, "Игр: " + o.optInt("games") + " · Часов: " + hrs(o.optDouble("hours")), tx, ty + m * .19f, m * .07f, tw, Color.WHITE);
             if (top != null && top.length() > 0) { JSONObject g0 = top.getJSONObject(0); text(cv, p, g0.optString("name") + " · " + hrs(g0.optDouble("h")) + " ч", tx, ty + m * .27f, m * .055f, tw, 0xFFDDD0F5); }
         } else {
             float d = m * .17f; avatar(cv, p, av, pad, pad, d, accent, frame == 0);
