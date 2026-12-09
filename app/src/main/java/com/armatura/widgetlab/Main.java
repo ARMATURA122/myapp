@@ -983,6 +983,8 @@ public class Main extends Activity {
             label(box, "Фон", 14); options("stbg", "Фон профиля", "Фон из игры", "Аврора", "Однотонный");
             label(box, "Рамка виджета", 14); options("stframe", "Неон", "Золото", "Стекло", "Без рамки");
             sw("Рамка аватара из Steam", "stavframe", true, null);
+            label(box, "Витрина", 14); options("stshow", "Вся целиком", "Заполнить");
+            sw("Анимация на экране (картинка менее чёткая)", "stanim", false, null);
             label(box, "Цвет", 14);
             choices("stcol", new String[] {"Фиолетовый", "Синий", "Зелёный", "Красный", "Свой"}, new String[] {"#8b5cf6", "#2f7bff", "#33ff88", "#ff2030", null});
             slider(box, "Автообновление, минут", "stsync", 15, 180, 30);

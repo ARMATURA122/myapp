@@ -86,6 +86,8 @@ class Draw {
         android.os.Bundle o = AppWidgetManager.getInstance(c).getAppWidgetOptions(id);
         int w = Math.max(1, o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 150));
         int h = Math.max(1, o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 150));
+        java.util.ArrayList<android.util.SizeF> sizes = o.getParcelableArrayList("appWidgetSizes");
+        if (sizes != null && !sizes.isEmpty()) { android.util.SizeF z = land(c) ? sizes.get(sizes.size() - 1) : sizes.get(0); w = Math.max(1, (int) z.getWidth()); h = Math.max(1, (int) z.getHeight()); }
         float k = (float) max / Math.max(w, h);
         return new int[] { Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)) };
     }
@@ -132,7 +134,7 @@ class Draw {
         cv.scale(sx * z, sy * z);
         cv.translate(prefs(c).getInt("ox" + name, 0) - 200, prefs(c).getInt("oy" + name, 0) - 200);
         try {
-            if (name.endsWith(".steam")) { cv.restore(); SteamWidget.draw(c, name, t, cv, W, H); return b; }
+            if (name.endsWith(".steam")) { cv.setMatrix(null); SteamWidget.draw(c, name, t, cv, W, H, !clear); return b; }
             if (name.endsWith(".png")) {
                 Bitmap st = stills.computeIfAbsent(name, k -> load(new File(dir(c), k), 1800));
                 float k = 400f / Math.max(st.getWidth(), st.getHeight());
@@ -207,12 +209,13 @@ class Draw {
             double start = l[0], len = l[1];
             RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.flip);
             v.removeAllViews(R.id.flip);
-            int count = (int) Math.max(12, Math.min(60, len * 15));
-            // больше кадров = меньше размер, чтобы уложиться в лимит памяти виджета
-            int[] z = size(c, id, (int) Math.min(300, Math.sqrt(8000000.0 / 4 / count)));
+            boolean steam = n.endsWith(".steam"), still = steam && !prefs(c).getBoolean("stanim", false);
+            int count = still ? 1 : steam ? 10 : (int) Math.max(12, Math.min(60, len * 15));
+            // больше кадров = меньше размер, чтобы уложиться в лимит памяти виджета; один кадр можно сделать очень чётким
+            int[] z = size(c, id, still ? 1100 : steam ? 520 : (int) Math.min(300, Math.sqrt(8000000.0 / 4 / count)));
             for (int i = 0; i < count; i++) {
-                RemoteViews fr = new RemoteViews(c.getPackageName(), R.layout.frame);
-                fr.setImageViewBitmap(R.id.img, frame(c, n, start + len * i / count, z[0], z[1]));
+                RemoteViews fr = new RemoteViews(c.getPackageName(), steam ? R.layout.frame_fill : R.layout.frame);
+                fr.setImageViewBitmap(R.id.img, frame(c, n, still ? 1.5 : start + len * i / count, z[0], z[1]));
                 v.addView(R.id.flip, fr);
             }
             v.setInt(R.id.flip, "setFlipInterval", (int) Math.max(33, len * 1000 / count));

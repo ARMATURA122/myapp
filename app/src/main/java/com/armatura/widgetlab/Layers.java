@@ -205,7 +205,7 @@ public class Layers extends AccessibilityService {
     // кадры анимации готовятся заранее и по одному, поэтому слой появляется сразу
     static synchronized Bitmap[] frames(Context c, String name) {
         if (cache.containsKey(name)) return cache.get(name);
-        boolean still = name.endsWith(".png"); int cnt = still ? 1 : 30, sz = still ? 700 : 256;
+        boolean still = name.endsWith(".png") || name.endsWith(".steam") && !Draw.prefs(c).getBoolean("stanim", false); int cnt = still ? 1 : 30, sz = still ? 700 : 256;
         Bitmap[] f = new Bitmap[cnt]; int[] r = {0};
         cache.put(name, f); ready.put(name, r);
         Context app = c.getApplicationContext();

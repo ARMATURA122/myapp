@@ -13,7 +13,7 @@ import org.json.JSONObject;
 class Steam {
     static class Game { String id = "", name = "", pkg; double hours; }
     static class Profile {
-        String id64, name = "", avatar = "", state = "", status = "", frame, bg; int level = -1;
+        String id64, name = "", avatar = "", state = "", status = "", frame, bg, mainBadge, mainBadgeName = ""; int level = -1;
         final LinkedHashMap<String, Integer> counts = new LinkedHashMap<>(); final List<String> badges = new ArrayList<>(), showcase = new ArrayList<>();
         final StringBuilder diag = new StringBuilder();
     }
@@ -76,6 +76,8 @@ class Steam {
         String bg = first(h, "profile_background_image_content[^>]*url\\(\\s*(?:'|&quot;)?([^'\"\\)\\s&]+)");
         if (bg == null) bg = first(h, "<video[^>]*poster=\"([^\"]+)\"");
         p.bg = bg;
+        p.mainBadge = first(h, "favorite_badge_icon\"[^>]*>.*?<img[^>]*src=\"([^\"]+)\"");
+        String mbn = first(h, "favorite_badge_description\">.*?class=\"name\"[^>]*>(?:<a[^>]*>)?([^<]+)<"); if (mbn != null) p.mainBadgeName = unesc(mbn).trim();
         int bi = h.indexOf("profile_badges");
         if (bi >= 0) { Matcher b = Pattern.compile("<img[^>]*src=\"(https://[^\"]+)\"").matcher(h.substring(bi, Math.min(h.length(), bi + 8000))); while (b.find() && p.badges.size() < 6) if (!p.badges.contains(b.group(1))) p.badges.add(b.group(1)); }
         int ci = h.indexOf("profile_customization");
@@ -180,7 +182,7 @@ class Steam {
         File f = new File(Draw.dir(c), fname); JSONObject old = null;
         if (f.exists()) try { old = new JSONObject(new String(java.nio.file.Files.readAllBytes(f.toPath()), "UTF-8")); } catch (Exception ignored) { }
         JSONObject o = new JSONObject(); o.put("type", type).put("stat", stat == null ? "" : stat).put("name", p.name).put("state", p.status.isEmpty() ? p.state : p.status).put("level", p.level);
-        o.put("avatar", img(imgs, p.avatar, "av_")).put("frame", img(imgs, p.frame, "fr_")).put("bg", img(imgs, p.bg, "bg_"));
+        o.put("mainBadge", img(imgs, p.mainBadge, "mb_")).put("mainBadgeName", p.mainBadgeName).put("avatar", img(imgs, p.avatar, "av_")).put("frame", img(imgs, p.frame, "fr_")).put("bg", img(imgs, p.bg, "bg_"));
         JSONObject cn = new JSONObject(); for (Map.Entry<String, Integer> e : p.counts.entrySet()) cn.put(e.getKey(), e.getValue()); o.put("counts", cn);
         double total = 0; synchronized (games) { for (Game x : games) total += x.hours; }
         o.put("games", p.counts.containsKey("Игры") ? p.counts.get("Игры") : games.size()).put("hours", total);

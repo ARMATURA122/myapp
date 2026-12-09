@@ -34,12 +34,21 @@ class SteamWidget {
         float k = Math.max(d.width() / b.getWidth(), d.height() / b.getHeight()), w = d.width() / k, h = d.height() / k, x = (b.getWidth() - w) / 2, y = (b.getHeight() - h) / 2;
         cv.save(); cv.clipPath(clip); cv.drawBitmap(b, new Rect((int) x, (int) y, (int) (x + w), (int) (y + h)), d, p); cv.restore();
     }
-    static void draw(Context c, String name, double t, Canvas cv, int W, int H) throws Exception { draw(c, json(c, name), t, cv, W, H); }
-    static void draw(Context c, JSONObject o, double t, Canvas cv, int W, int H) throws Exception {
+    static void draw(Context c, String name, double t, Canvas cv, int W, int H, boolean round) throws Exception { draw(c, json(c, name), t, cv, W, H, round); }
+    static void draw(Context c, JSONObject o, double t, Canvas cv, int W, int H) throws Exception { draw(c, o, t, cv, W, H, true); }
+    // витрина: целиком (с размытой подложкой по краям) или с обрезкой по размеру панели
+    static void fit(Canvas cv, Paint p, Bitmap b, RectF d, float rad, boolean contain) {
+        cover(cv, p, b, d, rad);
+        if (!contain) return;
+        p.setColor(0xB0000000); cv.drawRoundRect(d, rad, rad, p);
+        float k = Math.min(d.width() / b.getWidth(), d.height() / b.getHeight()), w = b.getWidth() * k, h = b.getHeight() * k;
+        cover(cv, p, b, new RectF(d.centerX() - w / 2, d.centerY() - h / 2, d.centerX() + w / 2, d.centerY() + h / 2), rad * .6f);
+    }
+    static void draw(Context c, JSONObject o, double t, Canvas cv, int W, int H, boolean round) throws Exception {
         SharedPreferences s = Draw.prefs(c);
         int accent = Color.parseColor(s.getString("stcol", "#8b5cf6")) & 0xFFFFFF, frame = s.getInt("stframe", 0), bgm = s.getInt("stbg", 0);
         String type = o.optString("type", o.has("game") ? "game" : "full");
-        float tau = 6.2831855f, ph = (float) ((t % 6) / 6.0), m = Math.min(W, H), rad = m * .09f;
+        float tau = 6.2831855f, ph = (float) ((t % 6) / 6.0), m = Math.min(W, H), rad = round ? m * .09f : 0;
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG); RectF full = new RectF(0, 0, W, H);
         android.graphics.Path clip = new android.graphics.Path(); clip.addRoundRect(full, rad, rad, android.graphics.Path.Direction.CW);
         cv.save(); cv.clipPath(clip);
@@ -47,7 +56,7 @@ class SteamWidget {
         p.setTypeface(Typeface.DEFAULT_BOLD); p.setStyle(Paint.Style.FILL);
         if (type.equals("mini")) mini(o, cv, p, W, H, accent); else if (type.equals("game")) game(c, o, cv, p, W, H, accent, s); else full(c, o, cv, p, W, H, accent, s);
         cv.restore();
-        float fw = m * .028f; RectF fr = new RectF(fw / 2, fw / 2, W - fw / 2, H - fw / 2); float rr = rad - fw / 2;
+        float fw = m * .028f; RectF fr = new RectF(fw / 2, fw / 2, W - fw / 2, H - fw / 2); float rr = Math.max(0, rad - fw / 2);
         p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(fw);
         if (frame == 0) {
             SweepGradient sg = new SweepGradient(W / 2f, H / 2f, new int[] {0xFF000000 | accent, 0xFFFFFFFF, 0xFF000000 | accent, accent, 0xFF000000 | accent}, new float[] {0, .12f, .25f, .6f, 1f});
@@ -102,7 +111,9 @@ class SteamWidget {
         Bitmap fb = s.getBoolean("stavframe", true) ? img(c, o.optString("frame", "")) : null;
         if (fb != null) { float fs = av * 1.22f, cx = ar.centerX(), cy = ar.centerY(); cv.drawBitmap(fb, null, new RectF(cx - fs / 2, cy - fs / 2, cx + fs / 2, cy + fs / 2), p); }
         int lv = o.optInt("level", -1); float lr = hh * .3f, lcx = W - pad - lr, lcy = pad + lr;
-        float nx = pad + av + pad * 1.4f, nw = (lv >= 0 ? lcx - lr - pad : W - pad) - nx;
+        Bitmap mb = img(c, o.optString("mainBadge", "")); float bsz = hh * .62f, bx2 = (lv >= 0 ? lcx - lr - pad : W - pad) - bsz;
+        if (mb != null) cv.drawBitmap(mb, null, new RectF(bx2, pad + (hh - bsz) / 2, bx2 + bsz, pad + (hh - bsz) / 2 + bsz), p);
+        float nx = pad + av + pad * 1.4f, nw = (mb != null ? bx2 - pad * .5f : lv >= 0 ? lcx - lr - pad : W - pad) - nx;
         p.setTextAlign(Paint.Align.LEFT); text(cv, p, o.optString("name"), nx, pad + hh * .45f, m * .075f, nw, Color.WHITE);
         String st = o.optString("state"); int sc = st.startsWith("В игре") ? 0xFF90BA3C : st.startsWith("В сети") ? 0xFF57CBDE : 0xFF9AA0A6;
         text(cv, p, st, nx, pad + hh * .78f, m * .042f, nw, sc);
@@ -118,11 +129,18 @@ class SteamWidget {
         if (o.optDouble("hours") > 0) rows.add(new String[] {"Часов", num(o.optDouble("hours"))});
         if (!rows.isEmpty() && cn != null && !cn.has("Игры") && o.optInt("games") > 0) rows.add(0, new String[] {"Игры", String.valueOf(o.optInt("games"))});
         JSONArray sh = o.optJSONArray("showcase"), bd = o.optJSONArray("badges"), tp = o.optJSONArray("top");
-        Bitmap showB = sh != null && sh.length() > 0 ? img(c, sh.optString(0)) : tp != null && tp.length() > 0 ? img(c, tp.optJSONObject(0).optString("img", "")) : null;
+        List<Bitmap> sb = new ArrayList<>();
+        if (sh != null) for (int i = 0; i < sh.length(); i++) { Bitmap x = img(c, sh.optString(i)); if (x != null) sb.add(x); }
+        if (sb.isEmpty() && tp != null && tp.length() > 0) { Bitmap x = img(c, tp.optJSONObject(0).optString("img", "")); if (x != null) sb.add(x); }
+        boolean contain = s.getInt("stshow", 0) == 0;
         float sw = wide ? W * .34f : W - 2 * pad, leftW = wide ? W - sw - pad * 3 : W - 2 * pad;
         float ph2 = wide ? bh * .62f : bh * .3f; RectF show = new RectF(pad, top, pad + leftW, top + ph2);
-        if (showB != null) { cover(cv, p, showB, show, m * .03f); p.setShader(new LinearGradient(0, show.top, 0, show.bottom, 0x00000000, 0xAA000000, Shader.TileMode.CLAMP)); cv.drawRoundRect(show, m * .03f, m * .03f, p); p.setShader(null); }
-        else { p.setColor(0x33FFFFFF); cv.drawRoundRect(show, m * .03f, m * .03f, p); }
+        if (sb.isEmpty()) { p.setColor(0x33FFFFFF); cv.drawRoundRect(show, m * .03f, m * .03f, p); }
+        else if (sb.size() >= 2 && show.width() > show.height() * 1.5f) {
+            float half = (show.width() - pad * .5f) / 2;
+            fit(cv, p, sb.get(0), new RectF(show.left, show.top, show.left + half, show.bottom), m * .03f, contain);
+            fit(cv, p, sb.get(1), new RectF(show.right - half, show.top, show.right, show.bottom), m * .03f, contain);
+        } else fit(cv, p, sb.get(0), show, m * .03f, contain);
         float by = show.bottom + pad * .6f, bs = Math.min(wide ? bh * .26f : bh * .12f, leftW / 6.5f);
         if (bd != null) for (int i = 0; i < bd.length() && i < 5; i++) { Bitmap b = img(c, bd.optString(i)); if (b != null) cv.drawBitmap(b, null, new RectF(pad + i * (bs + pad * .5f), by, pad + i * (bs + pad * .5f) + bs, by + bs), p); }
         if (wide) stats(cv, p, rows, new RectF(W - pad - sw, top + pad * .3f, W - pad, H - pad), 1, m);
