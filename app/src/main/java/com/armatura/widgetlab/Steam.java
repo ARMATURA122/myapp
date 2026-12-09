@@ -66,7 +66,7 @@ class Steam {
     static void html(Profile p, String h) {
         String lv = first(h, "friendPlayerLevelNum\">(\\d+)<"); if (lv != null) p.level = Integer.parseInt(lv);
         Matcher m = Pattern.compile("count_link_label\">([^<]+)</span>\\s*(?:&nbsp;|\\s)*<span class=\"profile_count_link_total\">\\s*([\\d,\\.]+)\\s*</span>").matcher(h);
-        while (m.find()) { String lab = m.group(1).trim(); try { p.counts.put(RU.containsKey(lab) ? RU.get(lab) : lab, Integer.parseInt(m.group(2).replaceAll("[,\\.]", ""))); } catch (Exception ignored) { } }
+        while (m.find()) { String lab = m.group(1).trim(); if (!RU.containsKey(lab)) continue; try { p.counts.put(RU.containsKey(lab) ? RU.get(lab) : lab, Integer.parseInt(m.group(2).replaceAll("[,\\.]", ""))); } catch (Exception ignored) { } }
         String hd = first(h, "profile_in_game_header\">([^<]+)<"), gn = first(h, "profile_in_game_name\">([^<]+)<");
         if (hd != null) {
             hd = unesc(hd).trim();

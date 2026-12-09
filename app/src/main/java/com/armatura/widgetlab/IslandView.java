@@ -12,7 +12,7 @@ import java.util.function.Consumer;
 // рисует островок: им пользуются и сам островок, и предпросмотр в приложении
 class IslandView {
     static class Data {
-        String title, artist; Bitmap art; boolean music, apps, playing, open, fake, note, noteFull;
+        String title, artist; Bitmap art; boolean music, apps, playing, open, fake, note, noteFull, collapsed;
         List<String> acts; List<Runnable> actRuns;
         List<Msg> list; Runnable clear, close, longPress; Consumer<Msg> openMsg; float progress = -1; int battery = -1;
         Runnable toggle, prev, play, next, back, fwd, openApp; Consumer<Float> seek; List<String> pkgs = new ArrayList<>(); Consumer<String> launch;
@@ -124,6 +124,7 @@ class IslandView {
         return b;
     }
     static int dp(float den, float v) { return (int) (v * den); }
+    static int circle(Context c) { return dp(c.getResources().getDisplayMetrics().density * Draw.gk(c, "nsscale", 100) / 100f, 44); }
     static int width(Context c, boolean open) {
         SharedPreferences s = Draw.prefs(c);
         return dp(c.getResources().getDisplayMetrics().density * Draw.gk(c, "isscale", 100) / 100f, Draw.gk(c, "isw", 180) + (open ? 140 : 0));
@@ -135,7 +136,7 @@ class IslandView {
     static Root build(Context c, Data d) {
         SharedPreferences s = Draw.prefs(c);
         float den = c.getResources().getDisplayMetrics().density * Draw.gk(c, d.note || d.list != null ? "nsscale" : "isscale", 100) / 100f;
-        int tx = Color.parseColor(s.getString("istx", "#ffffff")), rad = dp(den, s.getInt("isr", 26));
+        int tx = Color.parseColor(s.getString("istx", "#ffffff")), rad = dp(den, d.collapsed ? 40 : s.getInt("isr", 26));
         Root v = new Root(c); v.setOrientation(LinearLayout.VERTICAL); v.setPadding(dp(den, 10), dp(den, 5), dp(den, 10), dp(den, 5));
         GradientDrawable base = new GradientDrawable(); int fill = Color.parseColor(s.getString("isbg", "#000000"));
         base.setColor(Color.argb(s.getInt("isa", 100) * 255 / 100, Color.red(fill), Color.green(fill), Color.blue(fill))); base.setCornerRadius(rad);
@@ -154,6 +155,11 @@ class IslandView {
         v.setBackground(bg); v.setClipToOutline(true);
         v.setOutlineProvider(new ViewOutlineProvider() { @Override public void getOutline(View x, Outline o) { o.setRoundRect(0, 0, x.getWidth(), x.getHeight(), rad); } });
         GradientDrawable st = new GradientDrawable(); st.setColor(0); st.setCornerRadius(rad); st.setStroke(dp(den, 1), Color.parseColor(s.getString("isbd", "#55ffffff"))); v.setForeground(st);
+        if (d.collapsed) {
+            v.setPadding(dp(den, 6), dp(den, 6), dp(den, 6), dp(den, 6)); v.setGravity(Gravity.CENTER);
+            ImageView ic = new ImageView(c); ic.setScaleType(ImageView.ScaleType.CENTER_CROP); ic.setImageBitmap(d.art != null ? d.art : placeholder(d.title));
+            v.addView(ic, dp(den, 32), dp(den, 32)); v.setOnClickListener(x -> { if (d.toggle != null) d.toggle.run(); }); return v;
+        }
         if (d.list != null) { list(c, v, d, den, tx); return v; }
         LinearLayout top = new LinearLayout(c); top.setGravity(Gravity.CENTER_VERTICAL); v.addView(top, -1, d.noteFull ? -2 : dp(den, d.open ? 48 : 24));
         if (s.getInt("isart", 0) == 0 && (d.music || d.note)) {
@@ -174,7 +180,7 @@ class IslandView {
         if (d.acts != null && !d.acts.isEmpty()) {
             LinearLayout row = new LinearLayout(c); row.setPadding(0, dp(den, 4), 0, dp(den, 2)); v.addView(row, -1, -2);
             for (int i = 0; i < d.acts.size() && i < 3; i++) {
-                int k = i; TextView b = txt(c, d.acts.get(i), 14, tx, den, true); b.setGravity(Gravity.CENTER); b.setSingleLine();
+                int k = i; TextView b = txt(c, d.acts.get(i), 13, tx, den, true); b.setGravity(Gravity.CENTER); b.setSingleLine(); b.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 GradientDrawable g = new GradientDrawable(); g.setColor(i == d.acts.size() - 1 && d.acts.size() > 1 ? 0x6633CC66 : 0x44FFFFFF); g.setCornerRadius(dp(den, 18));
                 b.setBackground(g); b.setPadding(dp(den, 6), dp(den, 10), dp(den, 6), dp(den, 10));
                 b.setOnClickListener(x -> d.actRuns.get(k).run());

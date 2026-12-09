@@ -22,22 +22,22 @@ class Draw {
         if (now - fastAt > 2000) { fastAt = now; fastVal = saver(c); }
         return fastVal;
     }
-    static boolean saver(Context c) {
+    static String pauseReason(Context c) {
         SharedPreferences sp = prefs(c);
         android.media.AudioManager am = c.getSystemService(android.media.AudioManager.class);
-        // анімації не заважають звуку: пауза під час дзвінків і Discord, при перегріві та, за бажанням, коли грає звук
-        if (sp.getBoolean("pausecall", true) && am.getMode() != android.media.AudioManager.MODE_NORMAL) return true;
-        if (sp.getBoolean("pausemusic", false) && am.isMusicActive()) return true;
-        if (android.os.Build.VERSION.SDK_INT >= 29 && sp.getBoolean("pausehot", true)
-                && c.getSystemService(android.os.PowerManager.class).getCurrentThermalStatus() >= android.os.PowerManager.THERMAL_STATUS_MODERATE) return true;
-        if (!prefs(c).getBoolean("saver", true)) return false;
-        if (c.getSystemService(android.os.PowerManager.class).isPowerSaveMode()) return true;
+        if (sp.getBoolean("pausecall", false) && am.getMode() != android.media.AudioManager.MODE_NORMAL) return "звонок или голосовой чат";
+        if (sp.getBoolean("pausemusic", false) && am.isMusicActive()) return "играет звук";
+        if (android.os.Build.VERSION.SDK_INT >= 29 && sp.getBoolean("pausehot", false)
+                && c.getSystemService(android.os.PowerManager.class).getCurrentThermalStatus() >= android.os.PowerManager.THERMAL_STATUS_SEVERE) return "сильный перегрев";
+        if (!sp.getBoolean("saver", true)) return null;
+        if (c.getSystemService(android.os.PowerManager.class).isPowerSaveMode()) return "режим экономии батареи";
         Intent b = c.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
-        if (b == null) return false;
+        if (b == null) return null;
         int lv = b.getIntExtra("level", 100) * 100 / Math.max(1, b.getIntExtra("scale", 100));
-        boolean low = lv <= prefs(c).getInt("savlvl", 20) + (lastLow ? 2 : 0) && b.getIntExtra("plugged", 0) == 0;
-        lastLow = low; return low;
+        boolean low = lv <= sp.getInt("savlvl", 20) + (lastLow ? 2 : 0) && b.getIntExtra("plugged", 0) == 0;
+        lastLow = low; return low ? "низкий заряд" : null;
     }
+    static boolean saver(Context c) { return pauseReason(c) != null; }
     static String extrasCache = "{}"; static long extrasAt;
     // данные для скриптов: заряд, время, погода, играющий трек
     static synchronized String extras(Context c) {
@@ -202,6 +202,11 @@ class Draw {
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
     // анимация без фонового режима: кадры крутит сам лаунчер
+    // фон и содержимое виджета Steam рисуются отдельно: фон заполняет весь виджет, а карточка не обрезается
+    static Bitmap steamLayer(Context c, String n, double t, int W, int H, int layer, boolean round) throws Exception {
+        Bitmap b = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
+        SteamWidget.draw(c, SteamWidget.json(c, n), t, new Canvas(b), W, H, round, layer); return b;
+    }
     static void push(Context c, int id) {
         try {
             String n = widget(c, id);
@@ -212,10 +217,12 @@ class Draw {
             boolean steam = n.endsWith(".steam"), still = steam && !prefs(c).getBoolean("stanim", false);
             int count = still ? 1 : steam ? 10 : (int) Math.max(12, Math.min(60, len * 15));
             // больше кадров = меньше размер, чтобы уложиться в лимит памяти виджета; один кадр можно сделать очень чётким
-            int[] z = size(c, id, still ? 1100 : steam ? 520 : (int) Math.min(300, Math.sqrt(8000000.0 / 4 / count)));
+            int[] z = size(c, id, still ? 1100 : steam ? 400 : (int) Math.min(300, Math.sqrt(8000000.0 / 4 / count))), zb = size(c, id, still ? 500 : 300);
             for (int i = 0; i < count; i++) {
                 RemoteViews fr = new RemoteViews(c.getPackageName(), steam ? R.layout.frame_fill : R.layout.frame);
-                fr.setImageViewBitmap(R.id.img, frame(c, n, still ? 1.5 : start + len * i / count, z[0], z[1]));
+                double tt = still ? 1.5 : start + len * i / count;
+                if (steam) { fr.setImageViewBitmap(R.id.bg, steamLayer(c, n, tt, zb[0], zb[1], 1, false)); fr.setImageViewBitmap(R.id.img, steamLayer(c, n, tt, z[0], z[1], 2, true)); }
+                else fr.setImageViewBitmap(R.id.img, frame(c, n, tt, z[0], z[1]));
                 v.addView(R.id.flip, fr);
             }
             v.setInt(R.id.flip, "setFlipInterval", (int) Math.max(33, len * 1000 / count));

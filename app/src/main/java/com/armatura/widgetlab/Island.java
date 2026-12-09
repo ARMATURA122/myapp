@@ -24,7 +24,7 @@ public class Island extends NotificationListenerService {
     final Handler h = new Handler(Looper.getMainLooper());
     MediaSessionManager sessions; MediaController player; IslandView.Root view; View pill;
     boolean open, edit; long demoUntil, noteUntil; int hp = -1;
-    String noteTitle, noteText; Bitmap noteIcon; PendingIntent noteIntent; boolean noteOpen, listOpen, callIncoming, editMsg; IslandView.Msg call; java.util.List<Notification.Action> callActs = new java.util.ArrayList<>(); long listUntil, demoListUntil;
+    String noteTitle, noteText; Bitmap noteIcon; PendingIntent noteIntent; boolean noteOpen, listOpen, callIncoming, editMsg, callCollapsed; long callExpandAt; IslandView.Msg call; java.util.List<Notification.Action> callActs = new java.util.ArrayList<>(); long listUntil, demoListUntil;
     final java.util.ArrayList<IslandView.Msg> msgs = new java.util.ArrayList<>(), demoMsgs = new java.util.ArrayList<>();
     IslandView.Msg msg(StatusBarNotification sbn) {
         Notification n = sbn.getNotification(); IslandView.Msg m = new IslandView.Msg();
@@ -48,7 +48,7 @@ public class Island extends NotificationListenerService {
     @Override public void onNotificationPosted(StatusBarNotification sbn) {
         SharedPreferences s = Draw.prefs(this);
         if (Notification.CATEGORY_CALL.equals(sbn.getNotification().category) && s.getBoolean("iscall", true) && !sbn.getPackageName().equals(getPackageName())) {
-            Notification cn = sbn.getNotification(); call = msg(sbn); callIncoming = cn.extras.getInt("android.callType", 1) != 2;
+            Notification cn = sbn.getNotification(); call = msg(sbn); callCollapsed = false; scheduleCollapse(); callIncoming = cn.extras.getInt("android.callType", 1) != 2;
             callActs = cn.actions == null ? new java.util.ArrayList<>() : java.util.Arrays.asList(cn.actions); update(); return;
         }
         boolean steam = sbn.getPackageName().equals(STEAM) && s.getBoolean("stm", true);
@@ -211,6 +211,11 @@ public class Island extends NotificationListenerService {
     String labelOf(String pkg) {
         try { return getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(pkg, 0)).toString(); } catch (Exception e) { return pkg; }
     }
+    // через несколько секунд карточка звонка сама сворачивается в кружок, нажатие на кружок снова раскрывает её
+    void scheduleCollapse() {
+        int sec = Draw.prefs(this).getInt("callauto", 6); callExpandAt = System.currentTimeMillis();
+        if (sec > 0) h.postDelayed(() -> { if (call != null && !callCollapsed && System.currentTimeMillis() - callExpandAt >= sec * 1000L - 100) { callCollapsed = true; update(); } }, sec * 1000L);
+    }
     void showNote(String title, String text, Bitmap icon, long ms) {
         noteTitle = title; noteText = text; noteIcon = icon; noteIntent = null; noteOpen = false;
         noteUntil = System.currentTimeMillis() + ms; update(); h.postDelayed(this::update, ms + 200);
@@ -348,7 +353,8 @@ public class Island extends NotificationListenerService {
             }
             if (callMode) {
                 d.note = true; d.music = false; d.apps = false; d.open = true; d.title = callIncoming ? "Входящий звонок" : "Звонок";
-                d.artist = call.title.isEmpty() ? call.text : call.title; d.art = call.icon; d.toggle = null;
+                d.artist = call.title.isEmpty() ? call.text : call.title; d.art = call.icon; d.collapsed = callCollapsed;
+                d.toggle = () -> { callCollapsed = !callCollapsed; if (!callCollapsed) scheduleCollapse(); update(); };
                 d.acts = new java.util.ArrayList<>(); d.actRuns = new java.util.ArrayList<>();
                 for (Notification.Action act : callActs) {
                     d.acts.add(String.valueOf(act.title));
@@ -371,7 +377,7 @@ public class Island extends NotificationListenerService {
             sg.append(d.title).append('|').append(d.artist).append('|').append(d.open).append(d.playing).append(d.note).append(d.music).append(d.apps)
               .append(d.battery).append(d.list == null ? -1 : d.list.size()).append(d.list != null && !d.list.isEmpty() ? d.list.get(0).text : "")
               .append(d.acts == null ? 0 : d.acts.size()).append(edit).append(note).append(listMode).append(callMode).append(demoL)
-              .append(d.art == null ? 0 : d.art.getGenerationId()).append(msgView).append(msgView ? IslandView.widthMsg(this) : IslandView.width(this, open));
+              .append(d.art == null ? 0 : d.art.getGenerationId()).append(msgView).append(d.collapsed).append(msgView ? IslandView.widthMsg(this) : IslandView.width(this, open));
             for (java.util.Map.Entry<String, ?> en : s.getAll().entrySet()) if (en.getKey().startsWith("is") || en.getKey().startsWith("ns")) sg.append(en.getKey()).append(en.getValue());
             String sig = sg.toString();
             if (view != null && sig.equals(lastSig)) {
@@ -383,7 +389,7 @@ public class Island extends NotificationListenerService {
             IslandView.Root old = view;
             view = IslandView.build(this, d); view.block = edit;
             float dn = getResources().getDisplayMetrics().density;
-            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(msgView ? IslandView.widthMsg(this) : IslandView.width(this, open), -2,
+            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(d.collapsed ? IslandView.circle(this) : msgView ? IslandView.widthMsg(this) : IslandView.width(this, open), -2,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT);
             lp.gravity = (s.getInt("ispos", 0) == 0 ? Gravity.TOP : Gravity.BOTTOM) | Gravity.CENTER_HORIZONTAL;

@@ -318,31 +318,42 @@ public class Main extends Activity {
         box = main; box = card("В островке");
         sw("Зарядка в островке", "ischarge", true, null);
         sw("Звонки в островке (ответить и сбросить)", "iscall", true, null);
+        slider(box, "Свернуть звонок в кружок через, сек (0 — не сворачивать)", "callauto", 0, 30, 6);
         label(box, "Нужны доступ к уведомлениям и «Поверх приложений».", 13);
         box = main;
     }
+    final boolean[] slotOpen = new boolean[Layers.N];
     void layers() {
-        screen(9, "Слои экрана");
-        LinearLayout main = box; box = card("Как это работает");
-        label(box, "Служба специальных возможностей рисует выбранное поверх экрана блокировки и главного экрана. Значки и сетку лаунчера она менять не может.", 14);
+        screen(9, "Виджеты экрана");
+        SharedPreferences p = Draw.prefs(this);
+        LinearLayout main = box; box = card("Управление");
+        label(box, "Служба специальных возможностей рисует выбранное поверх экрана блокировки и главного экрана. Значки и сетку лаунчера она менять не может.", 13);
         button(box, "1. Включить службу", true, () -> startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)));
-        label(box, "Горизонтальный экран: нажми «Режим макета», поверни телефон и двигай слои. Положение для него запоминается отдельно.", 13);
-        button(box, "Режим макета: двигать слои пальцем", true, () -> {
+        String why = Draw.pauseReason(this);
+        label(box, why == null ? "Сейчас: слои и эффекты работают" : "Сейчас пауза: " + why + ". Паузы настраиваются в «Настройки» → «Звук и микрофон».", 13);
+        button(box, "Режим макета: двигать слои пальцем", false, () -> {
             if (Layers.live == null) { toast("Сначала включи службу"); return; }
             Layers.live.startEdit();
             startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         });
         button(box, "Показать на 5 секунд", false, () -> { if (Layers.live != null) Layers.live.demo(); else toast("Сначала включи службу"); });
+        label(box, "Горизонтальный экран: нажми «Режим макета», поверни телефон и расставь слои заново, положение запоминается отдельно.", 13);
+        String[] tn = {"Выкл", "Часы", "Телефон", "Анимация"}, wn = {"Блокировка", "Главный", "Оба"};
         for (int i = 0; i < Layers.N; i++) {
-            String q = "ly" + i;
-            box = main; box = card("Слой " + (i + 1));
-            options(q + "t", "Выкл", "Часы", "Телефон", "Анимация");
-            label(box, "Где показывать", 14); options(q + "w", "Блокировка", "Главный", "Оба");
-            slider(box, "Позиция по горизонтали, %", q + "x", 0, 100, 50);
-            slider(box, "Позиция по вертикали, %", q + "y", 0, 100, 20);
-            slider(box, "Размер, % ширины", q + "s", 10, 100, 60);
-            label(box, "Анимация для типа «Анимация»", 14);
-            pickGrid(q + "n", "ring.py", this::layers);
+            String q = "ly" + i; int ty = p.getInt(q + "t", 0), idx = i;
+            box = main; LinearLayout slot = card("");
+            TextView head = (TextView) slot.getChildAt(0);
+            head.setText("Слот " + (i + 1) + " · " + tn[ty] + (ty > 0 ? " · " + wn[p.getInt(q + "w", 0)] : "") + (slotOpen[i] ? "   ▲" : "   ▼"));
+            head.setOnClickListener(v -> { slotOpen[idx] = !slotOpen[idx]; layers(); });
+            if (!slotOpen[i]) continue;
+            box = slot;
+            section("Что показывать"); iconOptions(q + "t", new int[] {0, 1, 2, 3}, tn, this::layers);
+            if (ty > 0) {
+                section("Где показывать"); iconOptions(q + "w", new int[] {4, 5, 6}, wn, () -> { });
+                section("Положение и размер");
+                slider(box, "По горизонтали, %", q + "x", 0, 100, 50); slider(box, "По вертикали, %", q + "y", 0, 100, 20); slider(box, "Размер, % ширины", q + "s", 10, 100, 60);
+                if (ty == 3) { section("Анимация"); pickGrid(q + "n", "ring.py", this::layers); }
+            }
         }
         box = main;
     }
@@ -580,6 +591,25 @@ public class Main extends Activity {
             .setPositiveButton("Выбрать", (d, w) -> done.accept(hex(Color.HSVToColor(al[0], hsv)))).setNegativeButton("Отмена", null).show();
     }
     void save(String key, String value) { Draw.prefs(this).edit().putString(key, value).apply(); Draw.refresh(this); }
+    void section(String t) {
+        TextView s = new TextView(this); s.setText(t.toUpperCase()); s.setTextColor(0xFF8B5CF6); s.setTextSize(11); s.setLetterSpacing(.08f); s.setPadding(0, dp(10), 0, dp(4)); box.addView(s);
+        View line = new View(this); line.setBackgroundColor(0xFF3A2757); box.addView(line, -1, 1);
+    }
+    void mark(LinearLayout t, Ico ic, boolean on) { t.setBackground(shape(on ? 0xFF8B5CF6 : 0xFF1F1530, on ? 0xFFC4B5FD : 0xFF3A2757)); ic.on = on; ic.invalidate(); }
+    // выбор из нескольких вариантов плитками со значками
+    void iconOptions(String key, int[] icons, String[] names, Runnable after) {
+        int cur = Draw.prefs(this).getInt(key, 0);
+        LinearLayout row = new LinearLayout(this); box.addView(row, -1, -2);
+        LinearLayout[] tiles = new LinearLayout[icons.length]; Ico[] ics = new Ico[icons.length];
+        for (int i = 0; i < icons.length; i++) {
+            int k = i; LinearLayout t = new LinearLayout(this); t.setOrientation(LinearLayout.VERTICAL); t.setGravity(Gravity.CENTER); t.setPadding(dp(4), dp(8), dp(4), dp(6));
+            Ico ic = ics[i] = new Ico(this, icons[i]); t.addView(ic, dp(30), dp(30));
+            TextView cap = new TextView(this); cap.setText(names[i]); cap.setTextSize(11); cap.setTextColor(Color.WHITE); cap.setGravity(Gravity.CENTER); cap.setSingleLine(); t.addView(cap);
+            tiles[i] = t; LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1); lp.setMargins(dp(3), dp(4), dp(3), dp(4)); row.addView(t, lp);
+            t.setOnClickListener(v -> { Draw.prefs(this).edit().putInt(key, k).apply(); Draw.refresh(this); for (int q = 0; q < tiles.length; q++) mark(tiles[q], ics[q], q == k); if (after != null) after.run(); });
+            mark(t, ic, i == cur);
+        }
+    }
     void options(String key, String... names) {
         TextView[] all = new TextView[names.length];
         LinearLayout r = null;
@@ -850,8 +880,8 @@ public class Main extends Activity {
         });
         box = main; box = card("Звук і мікрофон");
         label(box, "Анімації зупиняються, щоб не навантажувати процесор і не заважати звуку та мікрофону.", 13);
-        sw("Пауза під час дзвінків і Discord", "pausecall", true, null);
-        sw("Пауза при перегріві телефону", "pausehot", true, null);
+        sw("Пауза під час дзвінків і Discord", "pausecall", false, null);
+        sw("Пауза при перегріві телефону", "pausehot", false, null);
         sw("Пауза, коли грає відео або музика", "pausemusic", false, null);
         box = main; box = card("Экономия батареи");
         label(box, "При включённой системной экономии или низком заряде без зарядки приложение выключает снег, погоду, анимации в слоях и отпечатке, а живые обои замедляет.", 13);
@@ -980,10 +1010,10 @@ public class Main extends Activity {
             label(box, steamDiag(), 13);
             button(box, "Обновить данные", false, this::steamRefresh);
             box = main; box = card("Вид виджетов");
-            label(box, "Фон", 14); options("stbg", "Фон профиля", "Фон из игры", "Аврора", "Однотонный");
-            label(box, "Рамка виджета", 14); options("stframe", "Неон", "Золото", "Стекло", "Без рамки");
+            section("Фон"); iconOptions("stbg", new int[] {13, 14, 15, 16}, new String[] {"Профиль", "Игра", "Аврора", "Цвет"}, null);
+            section("Рамка"); iconOptions("stframe", new int[] {7, 8, 9, 10}, new String[] {"Неон", "Золото", "Стекло", "Нет"}, null);
             sw("Рамка аватара из Steam", "stavframe", true, null);
-            label(box, "Витрина", 14); options("stshow", "Вся целиком", "Заполнить");
+            section("Витрина"); iconOptions("stshow", new int[] {11, 12}, new String[] {"Вся целиком", "Заполнить"}, null);
             sw("Анимация на экране (картинка менее чёткая)", "stanim", false, null);
             label(box, "Цвет", 14);
             choices("stcol", new String[] {"Фиолетовый", "Синий", "Зелёный", "Красный", "Свой"}, new String[] {"#8b5cf6", "#2f7bff", "#33ff88", "#ff2030", null});

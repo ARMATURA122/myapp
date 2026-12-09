@@ -44,7 +44,9 @@ class SteamWidget {
         float k = Math.min(d.width() / b.getWidth(), d.height() / b.getHeight()), w = b.getWidth() * k, h = b.getHeight() * k;
         cover(cv, p, b, new RectF(d.centerX() - w / 2, d.centerY() - h / 2, d.centerX() + w / 2, d.centerY() + h / 2), rad * .6f);
     }
-    static void draw(Context c, JSONObject o, double t, Canvas cv, int W, int H, boolean round) throws Exception {
+    static void draw(Context c, JSONObject o, double t, Canvas cv, int W, int H, boolean round) throws Exception { draw(c, o, t, cv, W, H, round, 0); }
+    // layer: 0 всё, 1 только фон, 2 только содержимое и рамка
+    static void draw(Context c, JSONObject o, double t, Canvas cv, int W, int H, boolean round, int layer) throws Exception {
         SharedPreferences s = Draw.prefs(c);
         int accent = Color.parseColor(s.getString("stcol", "#8b5cf6")) & 0xFFFFFF, frame = s.getInt("stframe", 0), bgm = s.getInt("stbg", 0);
         String type = o.optString("type", o.has("game") ? "game" : "full");
@@ -52,10 +54,11 @@ class SteamWidget {
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG); RectF full = new RectF(0, 0, W, H);
         android.graphics.Path clip = new android.graphics.Path(); clip.addRoundRect(full, rad, rad, android.graphics.Path.Direction.CW);
         cv.save(); cv.clipPath(clip);
-        background(c, o, type, cv, p, W, H, accent, bgm, ph, tau);
+        if (layer != 2) background(c, o, type, cv, p, W, H, accent, bgm, ph, tau);
         p.setTypeface(Typeface.DEFAULT_BOLD); p.setStyle(Paint.Style.FILL);
-        if (type.equals("mini")) mini(o, cv, p, W, H, accent); else if (type.equals("game")) game(c, o, cv, p, W, H, accent, s); else full(c, o, cv, p, W, H, accent, s);
+        if (layer == 1) { } else if (type.equals("mini")) mini(o, cv, p, W, H, accent); else if (type.equals("game")) game(c, o, cv, p, W, H, accent, s); else full(c, o, cv, p, W, H, accent, s);
         cv.restore();
+        if (layer == 1) return;
         float fw = m * .028f; RectF fr = new RectF(fw / 2, fw / 2, W - fw / 2, H - fw / 2); float rr = Math.max(0, rad - fw / 2);
         p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(fw);
         if (frame == 0) {
@@ -96,16 +99,16 @@ class SteamWidget {
     // сетка «название — число», как в правой колонке профиля на сайте
     static void stats(Canvas cv, Paint p, List<String[]> rows, RectF area, int cols, float m) {
         if (rows.isEmpty()) return;
-        int per = (int) Math.ceil(rows.size() / (float) cols); float rh = Math.min(area.height() / per, m * .09f), cw = area.width() / cols;
+        int per = (int) Math.ceil(rows.size() / (float) cols); float rh = Math.min(area.height() / per, m * .12f), cw = area.width() / cols;
         for (int i = 0; i < rows.size(); i++) {
             int col = i / per, row = i % per; float x = area.left + col * cw, y = area.top + row * rh;
-            p.setTextAlign(Paint.Align.LEFT); p.setTypeface(Typeface.DEFAULT); text(cv, p, rows.get(i)[0], x + m * .02f, y + rh * .68f, rh * .4f, cw * .62f, 0xFFB8B8C0);
-            p.setTextAlign(Paint.Align.RIGHT); p.setTypeface(Typeface.DEFAULT_BOLD); text(cv, p, rows.get(i)[1], x + cw - m * .02f, y + rh * .7f, rh * .58f, cw * .4f, Color.WHITE);
+            p.setTextAlign(Paint.Align.LEFT); p.setTypeface(Typeface.DEFAULT); text(cv, p, rows.get(i)[0], x + m * .02f, y + rh * .7f, rh * .44f, cw * .6f, 0xFFB8B8C0);
+            p.setTextAlign(Paint.Align.RIGHT); p.setTypeface(Typeface.DEFAULT_BOLD); text(cv, p, rows.get(i)[1], x + cw - m * .02f, y + rh * .72f, rh * .62f, cw * .4f, Color.WHITE);
         }
         p.setTextAlign(Paint.Align.LEFT);
     }
     static void full(Context c, JSONObject o, Canvas cv, Paint p, int W, int H, int accent, SharedPreferences s) {
-        float m = Math.min(W, H), pad = m * .04f; boolean wide = W >= H * 1.1f; float hh = wide ? H * .27f : H * .2f, av = hh * .9f;
+        float m = Math.min(W, H), pad = m * .05f; boolean wide = W >= H * 1.1f; float hh = wide ? H * .27f : H * .2f, av = hh * .9f;
         Bitmap avb = img(c, o.optString("avatar", "")); RectF ar = new RectF(pad, pad, pad + av, pad + av);
         if (avb != null) cover(cv, p, avb, ar, av * .1f); else { p.setColor(0xFF000000 | accent); cv.drawRoundRect(ar, av * .1f, av * .1f, p); }
         Bitmap fb = s.getBoolean("stavframe", true) ? img(c, o.optString("frame", "")) : null;
@@ -125,9 +128,12 @@ class SteamWidget {
         }
         float top = pad * 2 + hh, bh = H - top - pad;
         List<String[]> rows = new ArrayList<>(); JSONObject cn = o.optJSONObject("counts");
-        if (cn != null) for (Iterator<String> it = cn.keys(); it.hasNext(); ) { String k = it.next(); if (!k.equals("Инвентарь")) rows.add(new String[] {k, String.valueOf(cn.optInt(k))}); }
+        // самое важное идёт первым: игры, часы, значки, затем остальное; нули и лишнее не показываются
+        if (o.optInt("games") > 0) rows.add(new String[] {"Игры", String.valueOf(o.optInt("games"))});
         if (o.optDouble("hours") > 0) rows.add(new String[] {"Часов", num(o.optDouble("hours"))});
-        if (!rows.isEmpty() && cn != null && !cn.has("Игры") && o.optInt("games") > 0) rows.add(0, new String[] {"Игры", String.valueOf(o.optInt("games"))});
+        if (cn != null) for (String k : new String[] {"Значки", "Скриншоты", "Предметы мастерской", "Обзоры", "Руководства", "Арты", "Группы"}) if (cn.optInt(k) > 0) rows.add(new String[] {k, String.valueOf(cn.optInt(k))});
+        while (rows.size() > 6) rows.remove(rows.size() - 1);
+        float top = pad * 2 + hh, bh = H - top - pad;
         JSONArray sh = o.optJSONArray("showcase"), bd = o.optJSONArray("badges"), tp = o.optJSONArray("top");
         List<Bitmap> sb = new ArrayList<>();
         if (sh != null) for (int i = 0; i < sh.length(); i++) { Bitmap x = img(c, sh.optString(i)); if (x != null) sb.add(x); }
