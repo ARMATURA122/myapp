@@ -920,12 +920,12 @@ public class Main extends Activity {
             Steam.loading = false; h.post(() -> { if (page == 15) steamTab(); });
         });
     }
-    void steamMake(Steam.Game g) {
+    void steamMake(String type, Steam.Game g, String stat) {
         toast("Делаю виджет...");
         work.execute(() -> {
             try {
-                int[] ach = g == null ? null : Steam.achievements(Steam.me.id64, g.id);
-                File f = Steam.widget(this, Steam.me, g, ach);
+                int[] ach = g == null || !type.equals("game") ? null : Steam.achievements(Steam.me.id64, g.id);
+                File f = Steam.widget(this, Steam.me, type, g, ach, stat, null);
                 h.post(() -> { Draw.refresh(this); open(f.getName()); });
             } catch (Throwable e) { h.post(() -> toast("Не вышло: " + e.getMessage())); }
         });
@@ -934,58 +934,65 @@ public class Main extends Activity {
         toast("Обновляю...");
         work.execute(() -> {
             try {
-                Steam.widget(this, Steam.me, null, null);
-                File[] fs = Draw.dir(this).listFiles();
-                if (fs != null) for (File f : fs) {
-                    String n = f.getName();
-                    if (n.startsWith("steam_game_") && n.endsWith(".steam")) {
-                        String gid = n.substring(11, n.length() - 6);
-                        for (Steam.Game g : new java.util.ArrayList<>(Steam.games)) if (g.id.equals(gid)) Steam.widget(this, Steam.me, g, Steam.achievements(Steam.me.id64, gid));
-                    }
-                }
-                h.post(() -> { Draw.refresh(this); toast("Обновлено"); });
+                Steam.load(Draw.prefs(this).getString("stid", "")); Steam.refreshAll(this);
+                h.post(() -> { Draw.refresh(this); toast("Обновлено"); if (page == 15) steamTab(); });
             } catch (Throwable e) { h.post(() -> toast("Не вышло: " + e.getMessage())); }
         });
+    }
+    String steamDiag() {
+        Steam.Profile q = Steam.me; Integer gc = q.counts.get("Игры");
+        return "Уровень: " + (q.level >= 0 ? q.level : "не загрузился") + "\nСтатус: " + (q.status.isEmpty() ? (q.state.isEmpty() ? "не загрузился" : q.state) : q.status)
+            + "\nИгры: " + (gc != null ? gc : "не загрузились") + " · часы: " + (Steam.games.isEmpty() ? "нет" : "есть для " + Steam.games.size())
+            + "\nРамка аватара: " + (q.frame != null ? "есть" : "нет") + " · фон профиля: " + (q.bg != null ? "есть" : "нет") + " · значки: " + q.badges.size() + " · витрина: " + q.showcase.size()
+            + (q.diag.length() > 0 ? "\n" + q.diag : "");
     }
     void steamTab() {
         screen(15, "Steam");
         SharedPreferences p = Draw.prefs(this); String id = p.getString("stid", "");
         if (Steam.cookie == null) Steam.cookie = p.getString("stcookie", null);
         Steam.apiKey = p.getString("stkey", "");
-        ImageView pv = new ImageView(this); pv.setBackground(shape(0xFF0A0612, 0xFF3A2757)); pv.setScaleType(ImageView.ScaleType.FIT_CENTER); box.addView(pv, -1, dp(210));
-        label(box, "Пример: так выглядит виджет с твоими настройками рамки и фона. Нажми на картинку, чтобы переключить профиль и игру.", 13);
-        boolean[] gm = {false}; pv.setOnClickListener(v -> gm[0] = !gm[0]);
+        ImageView pv = new ImageView(this); pv.setBackground(shape(0xFF0A0612, 0xFF3A2757)); pv.setScaleType(ImageView.ScaleType.FIT_CENTER); box.addView(pv, -1, dp(250));
+        label(box, "Пример с твоими настройками рамки и фона. Нажми на картинку, чтобы переключить: профиль, игры, уровень, игра, часы.", 13);
+        int[] gm = {0}; pv.setOnClickListener(v -> gm[0] = (gm[0] + 1) % 5);
         tick = () -> work.execute(() -> {
             try {
-                Bitmap bm = SteamWidget.sample(this, SystemClock.elapsedRealtime() / 1000.0, gm[0], 720, 420);
+                Bitmap bm = SteamWidget.sample(this, SystemClock.elapsedRealtime() / 1000.0, gm[0], gm[0] == 0 || gm[0] == 3 ? 720 : 460, gm[0] == 0 ? 440 : gm[0] == 3 ? 420 : 460);
                 h.post(() -> { if (page == 15 && pv.isAttachedToWindow()) { pv.setImageBitmap(bm); h.postDelayed(tick, 50); } });
             } catch (Throwable ignored) { }
         });
         h.post(tick);
         LinearLayout main = box; box = card("Аккаунт");
-        label(box, id.isEmpty() ? "Не подключён" : Steam.me != null ? Steam.me.name + (Steam.me.state.isEmpty() ? "" : " · " + Steam.me.state) : Steam.error != null ? Steam.error : "Загружаю профиль...", 15);
+        label(box, id.isEmpty() ? "Не подключён" : Steam.me != null ? Steam.me.name + (Steam.me.status.isEmpty() ? "" : " · " + Steam.me.status) : Steam.error != null ? Steam.error : "Загружаю профиль...", 15);
         button(box, "Войти через сайт Steam", true, this::steamLogin);
         EditText link = field(""); link.setHint("Ссылка на профиль или SteamID");
         button(box, "Подключить по ссылке", false, () -> connectSteam(link.getText().toString()));
+        EditText key = field(p.getString("stkey", "")); key.setHint("API-ключ Steam (необязательно)");
+        button(box, "Сохранить ключ и обновить", false, () -> { p.edit().putString("stkey", key.getText().toString().trim()).apply(); Steam.me = null; Steam.error = null; steamTab(); });
+        label(box, "Ключ берётся на steamcommunity.com/dev/apikey. С ним список игр и часы приходят надёжнее.", 13);
         if (!id.isEmpty()) button(box, "Выйти", false, () -> {
             p.edit().remove("stid").remove("stcookie").apply(); Steam.me = null; Steam.cookie = null; Steam.games.clear(); Steam.error = null;
             android.webkit.CookieManager.getInstance().removeAllCookies(null); steamTab();
         });
-        EditText key = field(p.getString("stkey", "")); key.setHint("API-ключ Steam (необязательно)");
-        button(box, "Сохранить ключ и обновить", false, () -> { p.edit().putString("stkey", key.getText().toString().trim()).apply(); Steam.me = null; Steam.error = null; steamTab(); });
-        label(box, "Ключ берётся на steamcommunity.com/dev/apikey. С ним список игр и часы приходят надёжнее.", 13);
-        label(box, "Вход идёт на сайте Steam, пароль приложение не видит. После входа оно сохраняет только номер аккаунта и сессию на этом телефоне.", 13);
+        label(box, "Вход идёт на сайте Steam, пароль приложение не видит. После входа сохраняются только номер аккаунта и сессия на этом телефоне.", 13);
         if (!id.isEmpty() && Steam.me == null && Steam.error == null) loadSteam(id);
         if (Steam.me != null) {
-            box = main; box = card("Вид виджета");
-            label(box, "Рамка", 14); options("stframe", "Неон", "Золото", "Стекло", "Без рамки");
-            label(box, "Фон", 14); options("stbg", "Аврора", "Фон из игры", "Однотонный");
+            box = main; box = card("Что загрузилось");
+            label(box, steamDiag(), 13);
+            button(box, "Обновить данные", false, this::steamRefresh);
+            box = main; box = card("Вид виджетов");
+            label(box, "Фон", 14); options("stbg", "Фон профиля", "Фон из игры", "Аврора", "Однотонный");
+            label(box, "Рамка виджета", 14); options("stframe", "Неон", "Золото", "Стекло", "Без рамки");
+            sw("Рамка аватара из Steam", "stavframe", true, null);
             label(box, "Цвет", 14);
             choices("stcol", new String[] {"Фиолетовый", "Синий", "Зелёный", "Красный", "Свой"}, new String[] {"#8b5cf6", "#2f7bff", "#33ff88", "#ff2030", null});
+            slider(box, "Автообновление, минут", "stsync", 15, 180, 30);
             box = main; box = card("Виджеты");
-            label(box, "Виджеты появляются в «Виджеты»: их можно поставить на экран, в слои или на обои. Рамка, фон и цвет меняются сразу.", 13);
-            button(box, "Виджет профиля", true, () -> steamMake(null));
-            button(box, "Обновить данные виджетов", false, this::steamRefresh);
+            label(box, "Появляются в «Виджеты»: их можно поставить на экран, в слои или на обои. Вид и цвет меняются сразу, данные обновляются сами.", 13);
+            button(box, "Полный профиль", true, () -> steamMake("full", null, null));
+            LinearLayout r1 = new LinearLayout(this); box.addView(r1, -1, -2);
+            button(r1, "Мини: игры", false, () -> steamMake("mini", null, "games")); button(r1, "Мини: часы", false, () -> steamMake("mini", null, "hours"));
+            LinearLayout r2 = new LinearLayout(this); box.addView(r2, -1, -2);
+            button(r2, "Мини: уровень", false, () -> steamMake("mini", null, "level")); button(r2, "Мини: значки", false, () -> steamMake("mini", null, "badges"));
             box = main; box = card("Игры по часам");
             java.util.List<Steam.Game> top = new java.util.ArrayList<>(Steam.games.subList(0, Math.min(20, Steam.games.size())));
             for (Steam.Game g : top) {
@@ -995,10 +1002,12 @@ public class Main extends Activity {
                 LinearLayout col = new LinearLayout(this); col.setOrientation(LinearLayout.VERTICAL); col.setPadding(dp(10), 0, dp(6), 0); row.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
                 TextView nm = new TextView(this); nm.setText(g.name); nm.setTextColor(Color.WHITE); nm.setTextSize(15); nm.setSingleLine(); nm.setEllipsize(android.text.TextUtils.TruncateAt.END); col.addView(nm);
                 TextView hr = new TextView(this); hr.setText(Steam.fmt(g.hours) + " ч"); hr.setTextColor(0xFFC4B5FD); hr.setTextSize(13); col.addView(hr);
-                TextView add = new TextView(this); add.setText("Виджет"); add.setTextColor(Color.WHITE); add.setTextSize(13); add.setPadding(dp(12), dp(8), dp(12), dp(8)); add.setBackground(shape(0xFF8B5CF6, 0xFFC4B5FD));
-                add.setOnClickListener(v -> steamMake(g)); row.addView(add);
+                TextView add = new TextView(this); add.setText("Карточка"); add.setTextColor(Color.WHITE); add.setTextSize(12); add.setPadding(dp(10), dp(8), dp(10), dp(8)); add.setBackground(shape(0xFF8B5CF6, 0xFFC4B5FD));
+                add.setOnClickListener(v -> steamMake("game", g, null)); row.addView(add);
+                TextView mn = new TextView(this); mn.setText("Часы"); mn.setTextColor(Color.WHITE); mn.setTextSize(12); mn.setPadding(dp(10), dp(8), dp(10), dp(8)); mn.setBackground(shape(0xFF1F1530, 0xFF5B3F8F));
+                mn.setOnClickListener(v -> steamMake("mini", g, "gamehours")); LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(-2, -2); ml.setMargins(dp(6), 0, 0, 0); row.addView(mn, ml);
             }
-            if (top.isEmpty()) label(box, Steam.error != null ? Steam.error : "Игры не найдены", 13);
+            if (top.isEmpty()) label(box, "Список игр пуст: открой в Steam «Данные об играх» или вставь API-ключ выше.", 13);
         } else if (Steam.error != null && !id.isEmpty()) {
             button(box, "Попробовать снова", false, () -> { Steam.error = null; Steam.me = null; steamTab(); });
         }

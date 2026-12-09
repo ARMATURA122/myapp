@@ -227,7 +227,7 @@ class Draw {
     // всё тяжёлое идёт в одном фоновом потоке; частые изменения объединяются
     static synchronized void refresh(Context context) {
         Context c = context.getApplicationContext();
-        thumbs.clear();
+        thumbs.clear(); SteamSync.schedule(c);
         if (Layers.live != null) Layers.live.reload();
         if (prefs(c).getBoolean("fpen", false)) Anim.start(c); else c.stopService(new Intent(c, Anim.class));
         if (Island.live != null) Island.live.update();
