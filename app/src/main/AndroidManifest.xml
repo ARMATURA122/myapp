@@ -1,14 +1,18 @@
-<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-  <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"/>
   <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/>
-  <uses-permission android:name="android.permission.INTERNET"/>
-  <application android:label="Guard" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
-    <activity android:name=".MainActivity" android:exported="true">
+  <application android:label="DeskOS" android:theme="@style/T">
+    <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
+        android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize" android:resizeableActivity="true">
       <intent-filter>
         <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.HOME"/>
+        <category android:name="android.intent.category.DEFAULT"/>
         <category android:name="android.intent.category.LAUNCHER"/>
       </intent-filter>
     </activity>
+    <service android:name=".LiveWallpaper" android:exported="true" android:permission="android.permission.BIND_WALLPAPER">
+      <intent-filter><action android:name="android.service.wallpaper.WallpaperService"/></intent-filter>
+      <meta-data android:name="android.service.wallpaper" android:resource="@xml/wallpaper"/>
+    </service>
   </application>
 </manifest>
