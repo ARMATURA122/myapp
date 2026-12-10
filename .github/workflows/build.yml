@@ -11,6 +11,16 @@ jobs:
         with: {python-version: '3.11'}
       - uses: gradle/actions/setup-gradle@v4
         with: {gradle-version: '8.7'}
-      - run: gradle assembleDebug --stacktrace
+      - name: Build
+        shell: bash
+        run: gradle assembleDebug --console=plain 2>&1 | tee build.log
+      - name: Errors summary
+        if: failure()
+        shell: bash
+        run: |
+          echo '### Ошибки компиляции' >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          grep -n -A2 "error:" build.log | head -60 >> $GITHUB_STEP_SUMMARY || true
+          echo '```' >> $GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@v4
         with: {name: WidgetLab-apk, path: app/build/outputs/apk/debug/app-debug.apk}

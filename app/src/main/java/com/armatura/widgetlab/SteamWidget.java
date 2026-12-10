@@ -133,7 +133,6 @@ class SteamWidget {
         if (o.optDouble("hours") > 0) rows.add(new String[] {"Часов", num(o.optDouble("hours"))});
         if (cn != null) for (String k : new String[] {"Значки", "Скриншоты", "Предметы мастерской", "Обзоры", "Руководства", "Арты", "Группы"}) if (cn.optInt(k) > 0) rows.add(new String[] {k, String.valueOf(cn.optInt(k))});
         while (rows.size() > 6) rows.remove(rows.size() - 1);
-        float top = pad * 2 + hh, bh = H - top - pad;
         JSONArray sh = o.optJSONArray("showcase"), bd = o.optJSONArray("badges"), tp = o.optJSONArray("top");
         List<Bitmap> sb = new ArrayList<>();
         if (sh != null) for (int i = 0; i < sh.length(); i++) { Bitmap x = img(c, sh.optString(i)); if (x != null) sb.add(x); }
