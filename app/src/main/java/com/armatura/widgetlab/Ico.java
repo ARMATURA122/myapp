@@ -26,6 +26,9 @@ class Ico extends View {
             case 13: cv.drawCircle(12, 8.5f, 4, p); cv.drawArc(4, 14, 20, 30, 200, 140, false, p); break;
             case 14: cv.drawRoundRect(2.5f, 7, 21.5f, 17, 5, 5, p); cv.drawLine(7, 10, 7, 14, p); cv.drawLine(5, 12, 9, 12, p); cv.drawCircle(16, 11, .6f, p); cv.drawCircle(18, 13, .6f, p); break;
             case 15: cv.drawArc(2, 6, 14, 24, 180, 180, false, p); cv.drawArc(8, 3, 22, 21, 180, 180, false, p); cv.drawLine(3, 21, 21, 21, p); break;
+            case 17: for (int r = 5; r <= 13; r += 4) cv.drawArc(24 - r, 12 - r, 24 + r, 12 + r, 110, 140, false, p); break;
+            case 18: { Path w = new Path(); w.moveTo(2, 12); w.quadTo(6, 4, 10, 12); w.quadTo(14, 20, 18, 12); w.quadTo(20, 8, 22, 12); cv.drawPath(w, p); break; }
+            case 19: p.setStyle(Paint.Style.FILL); cv.drawCircle(12, 12, 3, p); p.setStyle(Paint.Style.STROKE); cv.drawCircle(12, 12, 7, p); p.setAlpha(120); cv.drawCircle(12, 12, 10.5f, p); break;
             default: p.setStyle(Paint.Style.FILL); cv.drawRoundRect(4, 4, 20, 20, 3, 3, p);
         }
     }

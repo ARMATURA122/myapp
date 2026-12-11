@@ -54,6 +54,24 @@ public class Main extends Activity {
         GradientDrawable g = new GradientDrawable(); g.setColor(fill); g.setCornerRadius(dp(22)); g.setStroke(dp(1), stroke); return g;
     }
     ScrollView sv; HorizontalScrollView hs; int navX; final int[] scrollSave = new int[16];
+    // разделы: нижняя панель с пятью группами, а внутри группы вкладки-чипы сверху
+    static final int[][] GROUPS = {{0, 10, 4, 7}, {9, 11, 12, 6, 8, 3}, {5}, {15}, {16, 2}};
+    static final String[] GNAMES = {"Виджеты", "Экран", "Островок", "Steam", "Ещё"};
+    int groupOf(int pg) { if (pg == 1) return 0; for (int g = 0; g < GROUPS.length; g++) for (int x : GROUPS[g]) if (x == pg) return g; return 0; }
+    String pageName(int pg) {
+        switch (pg) {
+            case 0: return "Библиотека"; case 10: return "Символы"; case 4: return "Часы"; case 7: return "Телефон"; case 9: return "Слои"; case 11: return "Погода";
+            case 12: return "Зарядка"; case 6: return "Обои"; case 8: return "Блокировка"; case 3: return "Отпечаток"; case 5: return "Островок"; case 15: return "Steam"; case 16: return "Разрешения";
+            default: return "Настройки";
+        }
+    }
+    void goPage(int pg) {
+        switch (pg) {
+            case 0: home(); break; case 10: symbols(); break; case 4: clock(); break; case 7: phone(); break; case 9: layers(); break; case 11: snow(); break;
+            case 12: charging(); break; case 6: wallpapers(); break; case 8: lock(); break; case 3: finger(); break; case 5: island(); break; case 15: steamTab(); break;
+            case 16: permissions(); break; default: settings();
+        }
+    }
     void screen(int p, String title) {
         if (p == 1 && false) return;
         if (sv != null) scrollSave[page] = sv.getScrollY();
@@ -63,19 +81,17 @@ public class Main extends Activity {
         LinearLayout top = row(root); top.setGravity(Gravity.CENTER_VERTICAL); top.setPadding(dp(18), dp(16), dp(18), dp(8));
         ImageView logo = new ImageView(this); logo.setImageResource(R.drawable.icon); top.addView(logo, dp(44), dp(44));
         label(top, title, 24).setPadding(dp(12), 0, 0, 0);
+        int g = groupOf(p);
+        if (GROUPS[g].length > 1) {
+            HorizontalScrollView ch = new HorizontalScrollView(this); ch.setHorizontalScrollBarEnabled(false); LinearLayout cr = new LinearLayout(this); cr.setPadding(dp(10), 0, dp(10), dp(4)); ch.addView(cr); root.addView(ch, -1, -2);
+            for (int pg : GROUPS[g]) { TextView t = button(cr, pageName(pg), p == pg || p == 1 && pg == 0, () -> goPage(pg)); t.setTextSize(13); t.setLayoutParams(new LinearLayout.LayoutParams(-2, dp(40))); t.setPadding(dp(16), 0, dp(16), 0); }
+        }
         box = new LinearLayout(this); box.setOrientation(1); box.setPadding(dp(12), 0, dp(12), dp(16));
         sv = new ScrollView(this); sv.setVerticalScrollBarEnabled(false); sv.addView(box);
         int target = p == 1 ? 0 : scrollSave[p]; sv.post(() -> sv.scrollTo(0, target)); root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
-        hs = new HorizontalScrollView(this); hs.setHorizontalScrollBarEnabled(false); root.addView(hs, -1, -2);
-        int nx = navX; hs.post(() -> hs.scrollTo(nx, 0));
-        LinearLayout nav = new LinearLayout(this); nav.setPadding(dp(8), dp(4), dp(8), dp(6)); hs.addView(nav);
-        String[] tn = {"Виджеты", "Символы", "Часы", "Отпечаток", "Островок", "Обои", "Виджеты экрана", "Погода", "Зарядка", "Экран блок.", "Steam", "Телефон", "Настройки"};
-        int[] tp = {0, 10, 4, 3, 5, 6, 9, 11, 12, 8, 15, 7, 2};
-        Runnable[] ta = {this::home, this::symbols, this::clock, this::finger, this::island, this::wallpapers, this::layers, this::snow, this::charging, this::lock, this::steamTab, this::phone, this::settings};
-        for (int i = 0; i < tn.length; i++) {
-            TextView t = button(nav, tn[i], p == tp[i] || p == 1 && i == 0, ta[i]);
-            t.setTextSize(13); t.setLayoutParams(new LinearLayout.LayoutParams(dp(104), dp(48)));
-        }
+        hs = null;
+        LinearLayout nav = new LinearLayout(this); nav.setPadding(dp(8), dp(4), dp(8), dp(6)); root.addView(nav, -1, -2);
+        for (int gi = 0; gi < GNAMES.length; gi++) { int gg = gi; TextView t = button(nav, GNAMES[gi], gi == g, () -> goPage(GROUPS[gg][0])); t.setTextSize(13); }
         setContentView(root);
     }
     LinearLayout card(String title) {
@@ -413,6 +429,43 @@ public class Main extends Activity {
         String[] n = Draw.dir(this).list((d, s) -> s.endsWith(".py") || s.endsWith(".gif") || s.endsWith(".png") || s.endsWith(".js") || s.endsWith(".lua") || s.endsWith(".steam"));
         Arrays.sort(n); return n;
     }
+    boolean granted(String perm) { return checkSelfPermission(perm) == android.content.pm.PackageManager.PERMISSION_GRANTED; }
+    void perm(String title, String why, boolean ok, Runnable act) {
+        LinearLayout r = new LinearLayout(this); r.setGravity(Gravity.CENTER_VERTICAL); r.setPadding(0, dp(6), 0, dp(6)); box.addView(r, -1, -2);
+        View dot = new View(this); GradientDrawable g = new GradientDrawable(); g.setShape(GradientDrawable.OVAL); g.setColor(ok ? 0xFF33CC66 : 0xFFE53935); dot.setBackground(g);
+        r.addView(dot, new LinearLayout.LayoutParams(dp(12), dp(12)));
+        LinearLayout col = new LinearLayout(this); col.setOrientation(LinearLayout.VERTICAL); col.setPadding(dp(12), 0, dp(8), 0); r.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView t = new TextView(this); t.setText(title); t.setTextColor(Color.WHITE); t.setTextSize(15); col.addView(t);
+        TextView w = new TextView(this); w.setText(why); w.setTextColor(0xFFB8A9D9); w.setTextSize(12); col.addView(w);
+        TextView b = new TextView(this); b.setText(ok ? "Настроить" : "Включить"); b.setTextColor(Color.WHITE); b.setTextSize(13); b.setPadding(dp(12), dp(8), dp(12), dp(8));
+        b.setBackground(shape(ok ? 0xFF1F1530 : 0xFF8B5CF6, ok ? 0xFF3A2757 : 0xFFC4B5FD)); b.setOnClickListener(v -> act.run()); r.addView(b);
+    }
+    // все нужные доступы в одном месте: цвет точки показывает, включено ли
+    void permissions() {
+        screen(16, "Разрешения");
+        LinearLayout main = box; box = card("Доступы приложения");
+        label(box, "Зелёная точка: всё включено. После возврата из настроек статус обновится сам.", 13);
+        String nl = android.provider.Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners"), as = android.provider.Settings.Secure.getString(getContentResolver(), "enabled_accessibility_services");
+        perm("Поверх других приложений", "Островок, сообщения, зарядка и волны отпечатка", android.provider.Settings.canDrawOverlays(this),
+            () -> startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))));
+        perm("Доступ к уведомлениям", "Музыка, сообщения, звонки и Steam в островке", nl != null && nl.contains(getPackageName()),
+            () -> startActivity(new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
+        perm("Специальные возможности", "Слои, снег и погода на экране блокировки и главном экране", Layers.live != null || as != null && as.contains(getPackageName()),
+            () -> startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+        perm("Работа в фоне без ограничений", "Чтобы система не выключала службы и обновление виджетов", getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName()),
+            () -> startActivity(new Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)));
+        perm("Местоположение (примерное)", "Погода по геолокации", granted(android.Manifest.permission.ACCESS_COARSE_LOCATION),
+            () -> requestPermissions(new String[] {android.Manifest.permission.ACCESS_COARSE_LOCATION}, 2));
+        perm("Bluetooth", "Заряд наушников в островке", Build.VERSION.SDK_INT < 31 || granted(android.Manifest.permission.BLUETOOTH_CONNECT),
+            () -> requestPermissions(new String[] {android.Manifest.permission.BLUETOOTH_CONNECT}, 1));
+        perm("Уведомления приложения", "Показ работы служб отпечатка и зарядки", Build.VERSION.SDK_INT < 33 || granted(android.Manifest.permission.POST_NOTIFICATIONS),
+            () -> requestPermissions(new String[] {android.Manifest.permission.POST_NOTIFICATIONS}, 3));
+        box = main; box = card("Если пункт не включается");
+        label(box, "Android 13 и выше блокирует такие доступы для приложений не из магазина. Открой сведения о приложении, нажми ⋮ и выбери «Разрешить ограниченные настройки», потом вернись сюда.", 13);
+        button(box, "Открыть сведения о приложении", false, () -> startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))));
+        box = main;
+    }
+    @Override protected void onResume() { super.onResume(); if (page == 16) permissions(); }
     void finger() {
         screen(3, "Отпечаток");
         SharedPreferences p = Draw.prefs(this);
@@ -424,8 +477,17 @@ public class Main extends Activity {
             if (on && !android.provider.Settings.canDrawOverlays(this))
                 startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
         });
-        pickGrid("fp", "ring.py", this::finger);
-        button(box, "Импорт GIF или .py", false, () -> pick(1));
+        section("Тип анимации"); iconOptions("fpmode", new int[] {3, 17}, new String[] {"Скрипты и GIF", "Волны от кнопки"}, this::finger);
+        if (p.getInt("fpmode", 0) == 1) {
+            section("Вид волны"); iconOptions("fpstyle", new int[] {17, 18, 19}, new String[] {"Капля", "Волна", "Импульс"}, null);
+            section("Цвет");
+            choices("fpcol", new String[] {"Фиолетовый", "Синий", "Зелёный", "Белый", "Свой"}, new String[] {"#8b5cf6", "#2f7bff", "#33ff88", "#ffffff", null});
+            section("Настройка");
+            slider(box, "Длительность, мс", "fpdur", 600, 3000, 1400); slider(box, "Колец", "fprings", 1, 6, 3); slider(box, "Размах, % экрана", "fpreach", 50, 200, 120);
+        } else {
+            pickGrid("fp", "ring.py", this::finger);
+            button(box, "Импорт GIF или .py", false, () -> pick(1));
+        }
         label(box, "Где показывать", 16);
         LinearLayout pos = row(box);
         String[] pn = {"У кнопки", "Центр", "Крупно"};
@@ -444,7 +506,14 @@ public class Main extends Activity {
     void open(String n) {
         screen(1, "Виджет");
         File f = new File(Draw.dir(this), n);
-        ImageView img = new ImageView(this); box.addView(img, -1, getResources().getDisplayMetrics().widthPixels - dp(32));
+        ImageView img = new ImageView(this); int pwid = getResources().getDisplayMetrics().widthPixels - dp(32); box.addView(img, -1, pwid);
+        int[] pw = {400}, ph = {400};
+        label(box, "Так виджет выглядит на экране. Меняй настройки ниже, результат виден сразу.", 13);
+        LinearLayout pre = row(box); String[] pn = {"Квадрат", "Широкий", "Высокий"}; int[][] ps = {{400, 400}, {640, 300}, {300, 520}};
+        for (int i = 0; i < 3; i++) {
+            int k = i;
+            button(pre, pn[i], false, () -> { pw[0] = ps[k][0]; ph[0] = ps[k][1]; img.getLayoutParams().height = pwid * ph[0] / pw[0]; img.requestLayout(); });
+        }
         LinearLayout main = box; box = card("Размер и положение");
         float z = Draw.prefs(this).getFloat("z" + n, 1f);
         TextView zl = label(box, "Масштаб: " + Math.round(z * 100) + "%", 16);
@@ -514,7 +583,7 @@ public class Main extends Activity {
         button(box, "Удалить виджет", false, () -> new AlertDialog.Builder(this).setMessage("Удалить этот виджет?")
             .setPositiveButton("Удалить", (d, w) -> { f.delete(); home(); }).setNegativeButton("Отмена", null).show());
         tick = () -> work.execute(() -> {
-            Bitmap bm = Draw.frame(this, n, SystemClock.elapsedRealtime() / 1000.0);
+            Bitmap bm = Draw.frame(this, n, SystemClock.elapsedRealtime() / 1000.0, pw[0], ph[0]);
             h.post(() -> { if (page == 1 && img.isAttachedToWindow()) { img.setImageBitmap(bm); h.postDelayed(tick, 16); } });
         });
         h.post(tick);
@@ -525,7 +594,7 @@ public class Main extends Activity {
     }
     // подсвечивает выбранный вариант; незнакомое значение означает «Свой»
     void marks(TextView[] b, String key, String[] values) {
-        String def = key.equals("mscol") ? "#8b5cf6" : key.equals("kvcol") ? "#8b5cf6" : key.equals("chcol") ? "#33ff88" : key.equals("stcol") ? "#8b5cf6" : key.equals("sncolor") ? "#ffffff" : key.equals("ifc1") ? "#2f7bff" : key.equals("iftx") ? "#ffffff" : key.equals("ifbg") ? "#000000" : key.equals("isbg") ? "#000000" : key.equals("istx") ? "#ffffff" : key.equals("isbd") ? "#55ffffff" : key.equals("ckc1") ? "#ffffff" : key.equals("ckc2") ? "#ff2030" : key.equals("ckbg") ? "#00000000" : !key.startsWith("bk") ? "" : key.endsWith(".gif") ? "#00000000" : "#05070b";
+        String def = key.equals("mscol") ? "#8b5cf6" : key.equals("fpcol") ? "#8b5cf6" : key.equals("kvcol") ? "#8b5cf6" : key.equals("chcol") ? "#33ff88" : key.equals("stcol") ? "#8b5cf6" : key.equals("sncolor") ? "#ffffff" : key.equals("ifc1") ? "#2f7bff" : key.equals("iftx") ? "#ffffff" : key.equals("ifbg") ? "#000000" : key.equals("isbg") ? "#000000" : key.equals("istx") ? "#ffffff" : key.equals("isbd") ? "#55ffffff" : key.equals("ckc1") ? "#ffffff" : key.equals("ckc2") ? "#ff2030" : key.equals("ckbg") ? "#00000000" : !key.startsWith("bk") ? "" : key.endsWith(".gif") ? "#00000000" : "#05070b";
         String cur = Draw.prefs(this).getString(key, def);
         int sel = values.length - 1;
         for (int i = 0; i < values.length; i++) if (cur.equalsIgnoreCase(values[i])) sel = i;
@@ -739,6 +808,7 @@ public class Main extends Activity {
     // после обновления приложения система иногда не подключает доступ к уведомлениям, поэтому просим подключить его заново
     @Override public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
         if (code == 2 && res.length > 0 && res[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) Weather.locate(this, r -> h.post(() -> toast(r)));
+        if (page == 16) permissions();
     }
     void rebind() {
         String en = android.provider.Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
@@ -856,6 +926,7 @@ public class Main extends Activity {
         label(box, "Горизонтальный экран: выключи «Прятать в горизонтальном режиме», нажми «Режим макета», поверни телефон и двигай островок. На панели кнопка «Сообщение» переключает между островком и окошком сообщений: у каждого свои положение и размер, отдельно для вертикального и горизонтального экрана.", 13);
         button(box, "Режим макета: двигать островок", true, () -> {
             if (Island.live == null) { toast("Сначала дай доступ к уведомлениям"); return; }
+            if (!android.provider.Settings.canDrawOverlays(this)) { toast("Разреши «Поверх других приложений»"); permissions(); return; }
             Island.live.startEdit();
             startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         });
@@ -880,7 +951,7 @@ public class Main extends Activity {
         });
         box = main; box = card("Звук і мікрофон");
         label(box, "Анімації зупиняються, щоб не навантажувати процесор і не заважати звуку та мікрофону.", 13);
-        sw("Пауза під час дзвінків і Discord", "pausecall", false, null);
+        sw("Пауза під час дзвінків і Discord", "pausecall", true, null);
         sw("Пауза при перегріві телефону", "pausehot", false, null);
         sw("Пауза, коли грає відео або музика", "pausemusic", false, null);
         box = main; box = card("Экономия батареи");

@@ -290,6 +290,7 @@ public class Island extends NotificationListenerService {
     void demo() { demoUntil = System.currentTimeMillis() + 4000; update(); h.postDelayed(this::update, 4100); }
     void toggle() { open = !open; update(); }
     void startEdit() {
+        if (!android.provider.Settings.canDrawOverlays(this)) return;
         edit = true;
         LinearLayout row = new LinearLayout(this); row.setBackgroundColor(0xEE1A1126); row.setPadding(24, 12, 24, 12);
         for (String t : new String[] {"−", "+", "Сообщение", "Готово"}) {
@@ -306,7 +307,7 @@ public class Island extends NotificationListenerService {
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(-2, -2, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT);
         lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL; lp.y = 160;
-        getSystemService(WindowManager.class).addView(pill, lp);
+        try { getSystemService(WindowManager.class).addView(pill, lp); } catch (Exception e) { pill = null; edit = false; return; }
         update();
     }
     void update() {
@@ -411,7 +412,7 @@ public class Island extends NotificationListenerService {
                     return true;
                 });
             }
-            getSystemService(WindowManager.class).addView(view, lp);
+            try { getSystemService(WindowManager.class).addView(view, lp); } catch (Exception e) { view = null; return; }
             if (old != null) { try { getSystemService(WindowManager.class).removeView(old); } catch (Exception ignored) { } }
             if (open && d.music && on && s.getBoolean("isprog", true)) h.postDelayed(ticker, 1000);
         });

@@ -25,7 +25,7 @@ class Draw {
     static String pauseReason(Context c) {
         SharedPreferences sp = prefs(c);
         android.media.AudioManager am = c.getSystemService(android.media.AudioManager.class);
-        if (sp.getBoolean("pausecall", false) && am.getMode() != android.media.AudioManager.MODE_NORMAL) return "звонок или голосовой чат";
+        if (sp.getBoolean("pausecall", true) && am.getMode() != android.media.AudioManager.MODE_NORMAL) return "звонок или голосовой чат";
         if (sp.getBoolean("pausemusic", false) && am.isMusicActive()) return "играет звук";
         if (android.os.Build.VERSION.SDK_INT >= 29 && sp.getBoolean("pausehot", false)
                 && c.getSystemService(android.os.PowerManager.class).getCurrentThermalStatus() >= android.os.PowerManager.THERMAL_STATUS_SEVERE) return "сильный перегрев";

@@ -7,9 +7,21 @@ import android.widget.ImageView;
 // кадры готовятся заранее, поэтому после разблокировки анимация играет без тормозов
 class Fp {
     final Context c; final Handler h = new Handler(Looper.getMainLooper());
-    ImageView view; int run; volatile Bitmap[] frames; volatile int version; String last;
+    ImageView view; View rip; int run; volatile Bitmap[] frames; volatile int version; String last;
     Fp(Context c) { this.c = c; }
+    // волны от кнопки рисуются на лету, кадры заранее не готовятся
+    void showRipple() {
+        if (!android.provider.Settings.canDrawOverlays(c)) return;
+        Ripple r = new Ripple(c); rip = r; int mine = run;
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(-1, -1, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT);
+        lp.preferredRefreshRate = 120f;
+        try { c.getSystemService(WindowManager.class).addView(r, lp); } catch (Exception e) { rip = null; return; }
+        h.postDelayed(() -> { if (mine == run) hide(); }, Draw.prefs(c).getInt("fpdur", 1400) + 150L);
+    }
     void prepare() {
+        if (Draw.prefs(c).getInt("fpmode", 0) == 1) { frames = null; return; }
         String name = Draw.prefs(c).getString("fp", "ring.py");
         StringBuilder key = new StringBuilder(name + new java.io.File(Draw.dir(c), name).lastModified());
         for (String k : new String[] {"z", "ox", "oy", "fit", "tint", "bk", "br"}) key.append(Draw.prefs(c).getAll().get(k + name));
@@ -30,6 +42,7 @@ class Fp {
     void show() {
         hide();
         if (Draw.saver(c)) return;
+        if (Draw.prefs(c).getInt("fpmode", 0) == 1) { showRipple(); return; }
         Bitmap[] f = frames;
         if (f == null || !android.provider.Settings.canDrawOverlays(c)) return;
         int pos = Draw.prefs(c).getInt("fppos", 0);
@@ -45,7 +58,7 @@ class Fp {
         lp.gravity = pos == 0 ? Gravity.END | Gravity.TOP : Gravity.CENTER;
         if (pos == 0) lp.y = Math.max(0, m.heightPixels * Draw.prefs(c).getInt("fpy", 45) / 100 - size / 2);
         view = new ImageView(c);
-        c.getSystemService(WindowManager.class).addView(view, lp);
+        try { c.getSystemService(WindowManager.class).addView(view, lp); } catch (Exception e) { view = null; return; }
         int mine = run; long begin = SystemClock.uptimeMillis();
         h.post(new Runnable() { public void run() {
             if (mine != run || view == null) return;
@@ -56,6 +69,7 @@ class Fp {
     }
     void hide() {
         run++;
+        if (rip != null) { try { c.getSystemService(WindowManager.class).removeView(rip); } catch (Exception ignored) { } rip = null; }
         if (view != null) { c.getSystemService(WindowManager.class).removeView(view); view = null; }
     }
 }
