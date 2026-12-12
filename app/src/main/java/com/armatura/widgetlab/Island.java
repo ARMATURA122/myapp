@@ -366,6 +366,7 @@ public class Island extends NotificationListenerService {
                 d.note = true; d.music = false; d.apps = false; d.open = true; d.title = "Telegram · Алекс"; d.artist = "Так будет выглядеть сообщение";
                 d.art = BitmapFactory.decodeResource(getResources(), R.drawable.icon);
             }
+            d.card = d.note && !callMode && !listMode && landscape();
             d.longPress = () -> { if (!msgs.isEmpty()) openList(); };
             if (listMode) {
                 d.list = new java.util.ArrayList<>(demoL ? demoMsgs : msgs); d.open = true; d.music = false; d.apps = false;
@@ -378,7 +379,7 @@ public class Island extends NotificationListenerService {
             sg.append(d.title).append('|').append(d.artist).append('|').append(d.open).append(d.playing).append(d.note).append(d.music).append(d.apps)
               .append(d.battery).append(d.list == null ? -1 : d.list.size()).append(d.list != null && !d.list.isEmpty() ? d.list.get(0).text : "")
               .append(d.acts == null ? 0 : d.acts.size()).append(edit).append(note).append(listMode).append(callMode).append(demoL)
-              .append(d.art == null ? 0 : d.art.getGenerationId()).append(msgView).append(d.collapsed).append(msgView ? IslandView.widthMsg(this) : IslandView.width(this, open));
+              .append(d.art == null ? 0 : d.art.getGenerationId()).append(msgView).append(d.collapsed).append(d.card).append(msgView ? IslandView.widthMsg(this) : IslandView.width(this, open));
             for (java.util.Map.Entry<String, ?> en : s.getAll().entrySet()) if (en.getKey().startsWith("is") || en.getKey().startsWith("ns")) sg.append(en.getKey()).append(en.getValue());
             String sig = sg.toString();
             if (view != null && sig.equals(lastSig)) {
@@ -388,9 +389,9 @@ public class Island extends NotificationListenerService {
             }
             lastSig = sig;
             IslandView.Root old = view;
-            view = IslandView.build(this, d); view.block = edit;
+            view = d.card ? IslandView.buildCard(this, d) : IslandView.build(this, d); view.block = edit;
             float dn = getResources().getDisplayMetrics().density;
-            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(d.collapsed ? IslandView.circle(this) : msgView ? IslandView.widthMsg(this) : IslandView.width(this, open), -2,
+            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(d.collapsed ? IslandView.circle(this) : d.card ? IslandView.cardWidth(this) : msgView ? IslandView.widthMsg(this) : IslandView.width(this, open), -2,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT);
             lp.gravity = (s.getInt("ispos", 0) == 0 ? Gravity.TOP : Gravity.BOTTOM) | Gravity.CENTER_HORIZONTAL;
@@ -399,6 +400,7 @@ public class Island extends NotificationListenerService {
             if (msgView) { px = s.getInt(Draw.k(this, "nsx"), s.getInt("nsx", px)); py = s.getInt(Draw.k(this, "nsy"), s.getInt("nsy", py)); }
             String pb = msgView ? "ns" : "is";
             lp.y = (int) (py * dn); lp.x = (int) (px * dn);
+            if (d.card && !s.contains(Draw.k(this, "nsx"))) { lp.gravity = Gravity.TOP | Gravity.END; lp.x = (int) (12 * dn); lp.y = (int) (12 * dn); }
             if (edit) {
                 int sign = s.getInt("ispos", 0) == 0 ? 1 : -1; float[] o = new float[2];
                 view.setOnTouchListener((vw, ev) -> {

@@ -12,7 +12,7 @@ import java.util.function.Consumer;
 // рисует островок: им пользуются и сам островок, и предпросмотр в приложении
 class IslandView {
     static class Data {
-        String title, artist; Bitmap art; boolean music, apps, playing, open, fake, note, noteFull, collapsed;
+        String title, artist; Bitmap art; boolean music, apps, playing, open, fake, note, noteFull, collapsed, card;
         List<String> acts; List<Runnable> actRuns;
         List<Msg> list; Runnable clear, close, longPress; Consumer<Msg> openMsg; float progress = -1; int battery = -1;
         Runnable toggle, prev, play, next, back, fwd, openApp; Consumer<Float> seek; List<String> pkgs = new ArrayList<>(); Consumer<String> launch;
@@ -122,6 +122,27 @@ class IslandView {
         String ch = t.isEmpty() ? "♪" : t.substring(0, 1).toUpperCase(); if (!Character.isLetterOrDigit(ch.charAt(0))) ch = "♪";
         cv.drawText(ch, 48, 68, p);
         return b;
+    }
+    static Bitmap placeholderGray(String s) {
+        Bitmap b = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888); Canvas cv = new Canvas(b); Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setShader(new LinearGradient(0, 0, 96, 96, 0xFF4A4A4A, 0xFF111111, Shader.TileMode.CLAMP)); cv.drawRoundRect(0, 0, 96, 96, 20, 20, p); p.setShader(null);
+        p.setColor(Color.WHITE); p.setTextAlign(Paint.Align.CENTER); p.setTypeface(Typeface.DEFAULT_BOLD); p.setTextSize(52);
+        cv.drawText(s == null || s.isEmpty() ? "?" : s.substring(0, 1).toUpperCase(), 48, 68, p); return b;
+    }
+    static int cardWidth(Context c) { return dp(c.getResources().getDisplayMetrics().density * Draw.gk(c, "nsscale", 100) / 100f, 240); }
+    // горизонтальный экран: сообщение целиком в чёрно-белой квадратной карточке, как уведомление в Discord
+    static Root buildCard(Context c, Data d) {
+        float den = c.getResources().getDisplayMetrics().density * Draw.gk(c, "nsscale", 100) / 100f;
+        String app = d.title == null ? "" : d.title, who = ""; int i = app.indexOf(" · ");
+        if (i >= 0) { who = app.substring(i + 3); app = app.substring(0, i); }
+        Root v = new Root(c); v.setOrientation(LinearLayout.VERTICAL); v.setPadding(dp(den, 14), dp(den, 12), dp(den, 14), dp(den, 12)); v.setMinimumHeight(dp(den, 150));
+        GradientDrawable g = new GradientDrawable(); g.setColor(0xF2000000); g.setCornerRadius(dp(den, 18)); g.setStroke(dp(den, 1), 0x66FFFFFF); v.setBackground(g);
+        LinearLayout head = new LinearLayout(c); head.setGravity(Gravity.CENTER_VERTICAL); v.addView(head, -1, -2);
+        ImageView ic = new ImageView(c); ic.setScaleType(ImageView.ScaleType.CENTER_CROP); ic.setImageBitmap(d.art != null ? d.art : placeholderGray(app)); head.addView(ic, dp(den, 28), dp(den, 28));
+        TextView an = txt(c, app, 12, 0xFFB0B0B0, den, false); an.setPadding(dp(den, 8), 0, 0, 0); an.setSingleLine(); head.addView(an, new LinearLayout.LayoutParams(0, -2, 1));
+        if (!who.isEmpty()) { TextView w = txt(c, who, 16, Color.WHITE, den, true); w.setPadding(0, dp(den, 8), 0, 0); w.setSingleLine(); w.setEllipsize(android.text.TextUtils.TruncateAt.END); v.addView(w); }
+        TextView m = txt(c, d.artist == null ? "" : d.artist, 14, Color.WHITE, den, false); m.setPadding(0, dp(den, 4), 0, 0); m.setMaxLines(8); m.setEllipsize(android.text.TextUtils.TruncateAt.END); v.addView(m);
+        v.setOnClickListener(x -> { if (d.toggle != null) d.toggle.run(); }); return v;
     }
     static int dp(float den, float v) { return (int) (v * den); }
     static int circle(Context c) { return dp(c.getResources().getDisplayMetrics().density * Draw.gk(c, "nsscale", 100) / 100f, 44); }

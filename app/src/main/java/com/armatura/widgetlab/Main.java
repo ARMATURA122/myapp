@@ -53,7 +53,7 @@ public class Main extends Activity {
     GradientDrawable shape(int fill, int stroke) {
         GradientDrawable g = new GradientDrawable(); g.setColor(fill); g.setCornerRadius(dp(22)); g.setStroke(dp(1), stroke); return g;
     }
-    ScrollView sv; HorizontalScrollView hs; int navX; final int[] scrollSave = new int[16];
+    ScrollView sv; HorizontalScrollView hs; int navX; final int[] scrollSave = new int[40];
     // разделы: нижняя панель с пятью группами, а внутри группы вкладки-чипы сверху
     static final int[][] GROUPS = {{0, 10, 4, 7}, {9, 11, 12, 6, 8, 3}, {5}, {15}, {16, 2}};
     static final String[] GNAMES = {"Виджеты", "Экран", "Островок", "Steam", "Ещё"};
