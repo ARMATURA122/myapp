@@ -93,7 +93,7 @@ object Minecraft {
             "version_type" to j.optString("type", "release"), "user_properties" to "{}",
             "clientid" to "", "auth_xuid" to ""
         )
-        val re = Regex("""\$\{(\w+)}""")
+        val re = Regex("""\$\{(\w+)\}""")
         fun sub(s: String) = re.replace(s) { vars[it.groupValues[1]] ?: "" }
 
         val game = ArrayList<String>()

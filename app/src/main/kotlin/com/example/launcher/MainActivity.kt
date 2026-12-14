@@ -25,6 +25,16 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import android.content.Intent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalConfiguration
 import java.util.UUID
 
 data class Account(val nick: String) {
@@ -54,6 +64,12 @@ class Store(ctx: Context) {
     var loader: String
         get() = p.getString("loader", "fabric")!!
         set(v) = p.edit().putString("loader", v).apply()
+    var theme: Int
+        get() = p.getInt("theme", 0)
+        set(v) = p.edit().putInt("theme", v).apply()
+    var accent: Int
+        get() = p.getInt("accent", 0xFF7C4DFF.toInt())
+        set(v) = p.edit().putInt("accent", v).apply()
     var jvmArgs: String
         get() = p.getString("jvmArgs", "-XX:+UseG1GC")!!
         set(v) = p.edit().putString("jvmArgs", v).apply()
@@ -71,30 +87,34 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val store = Store(this)
-        setContent { MaterialTheme(colorScheme = darkColorScheme()) { App(store) } }
+        setContent {
+            var theme by remember { mutableStateOf(store.theme) }
+            var accent by remember { mutableStateOf(store.accent) }
+            val a = Color(accent)
+            val onA = if (a.luminance() > 0.5f) Color.Black else Color.White
+            val scheme = when (theme) {
+                2 -> lightColorScheme(primary = a, onPrimary = onA)
+                1 -> darkColorScheme(primary = a, onPrimary = onA, background = Color.Black, surface = Color.Black)
+                else -> darkColorScheme(primary = a, onPrimary = onA)
+            }
+            MaterialTheme(colorScheme = scheme) {
+                App(store, theme, accent, { theme = it; store.theme = it }, { accent = it; store.accent = it })
+            }
+        }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun App(store: Store) {
+fun App(store: Store, theme: Int, accent: Int, onTheme: (Int) -> Unit, onAccent: (Int) -> Unit) {
     var tab by remember { mutableStateOf(0) }
     var accounts by remember { mutableStateOf(store.accounts) }
     var selected by remember { mutableStateOf(store.selected) }
+    val wide = LocalConfiguration.current.screenWidthDp >= 600
+    val navItems = listOf("Игра" to Icons.Default.Home, "Моды" to Icons.Default.Search,
+        "Аккаунты" to Icons.Default.Person, "Настройки" to Icons.Default.Settings)
 
-    Scaffold(
-        bottomBar = {
-            NavigationBar {
-                val items = listOf("Игра" to Icons.Default.Home, "Моды" to Icons.Default.Search,
-                    "Аккаунты" to Icons.Default.Person, "Настройки" to Icons.Default.Settings)
-                items.forEachIndexed { i, (name, icon) ->
-                    NavigationBarItem(selected = tab == i, onClick = { tab = i },
-                        icon = { Icon(icon, name) }, label = { Text(name) })
-                }
-            }
-        }
-    ) { pad ->
-        Box(Modifier.padding(pad).fillMaxSize().padding(16.dp)) {
+    val content: @Composable (Modifier) -> Unit = { m ->
+        Box(m.fillMaxSize().padding(16.dp)) {
             when (tab) {
                 0 -> PlayScreen(store, selected)
                 1 -> ModsScreen(store)
@@ -104,9 +124,32 @@ fun App(store: Store) {
                     onSelect = { selected = it; store.selected = it },
                     onDelete = { n -> accounts = accounts - n; store.accounts = accounts
                         if (selected == n) { selected = accounts.firstOrNull() ?: ""; store.selected = selected } })
-                else -> SettingsScreen(store)
+                else -> SettingsScreen(store, theme, accent, onTheme, onAccent)
             }
         }
+    }
+
+    if (wide) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Row(Modifier.fillMaxSize()) {
+                NavigationRail {
+                    navItems.forEachIndexed { i, (name, icon) ->
+                        NavigationRailItem(selected = tab == i, onClick = { tab = i },
+                            icon = { Icon(icon, name) }, label = { Text(name) })
+                    }
+                }
+                content(Modifier.weight(1f))
+            }
+        }
+    } else {
+        Scaffold(bottomBar = {
+            NavigationBar {
+                navItems.forEachIndexed { i, (name, icon) ->
+                    NavigationBarItem(selected = tab == i, onClick = { tab = i },
+                        icon = { Icon(icon, name) }, label = { Text(name) })
+                }
+            }
+        }) { pad -> content(Modifier.padding(pad)) }
     }
 }
 
@@ -198,6 +241,7 @@ fun ModsScreen(store: Store) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
+    var type by remember { mutableStateOf(ProjType.MOD) }
     var loader by remember { mutableStateOf(store.loader) }
     var mods by remember { mutableStateOf<List<Mod>>(emptyList()) }
     var status by remember { mutableStateOf("") }
@@ -208,19 +252,26 @@ fun ModsScreen(store: Store) {
         scope.launch {
             status = "Поиск..."
             status = try {
-                mods = withContext(Dispatchers.IO) { Modrinth.search(query, mc, loader) }
+                mods = withContext(Dispatchers.IO) { Modrinth.search(query, mc, loader, type) }
                 if (mods.isEmpty()) "Ничего не найдено" else ""
             } catch (e: Exception) { "Ошибка: ${e.message}" }
         }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Моды для ${if (mc.isEmpty()) "—" else mc}", style = MaterialTheme.typography.titleMedium)
-        OutlinedTextField(query, { query = it }, label = { Text("Поиск модов") },
+        Text("Modrinth для ${if (mc.isEmpty()) "—" else mc}", style = MaterialTheme.typography.titleMedium)
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ProjType.values().forEach {
+                FilterChip(type == it, { type = it; mods = emptyList() }, label = { Text(it.label) })
+            }
+        }
+        OutlinedTextField(query, { query = it }, label = { Text("Поиск") },
             singleLine = true, modifier = Modifier.fillMaxWidth())
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("fabric", "forge", "neoforge", "quilt").forEach {
-                FilterChip(loader == it, { loader = it; store.loader = it }, label = { Text(it) })
+        if (type == ProjType.MOD || type == ProjType.MODPACK) {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("fabric", "forge", "neoforge", "quilt").forEach {
+                    FilterChip(loader == it, { loader = it; store.loader = it }, label = { Text(it) })
+                }
             }
         }
         Button(onClick = { search() }, modifier = Modifier.fillMaxWidth()) { Text("Найти") }
@@ -237,7 +288,7 @@ fun ModsScreen(store: Store) {
                                 status = "Установка ${m.title}..."
                                 status = try {
                                     val name = withContext(Dispatchers.IO) {
-                                        Modrinth.install(m.id, mc, loader, File(gameDir(ctx), "mods"))
+                                        Modrinth.install(m.id, mc, loader, type, gameDir(ctx))
                                     }
                                     "Установлено: $name"
                                 } catch (e: Exception) { "Ошибка: ${e.message}" }
@@ -272,12 +323,28 @@ fun AccountsScreen(accounts: List<String>, selected: String,
 }
 
 @Composable
-fun SettingsScreen(store: Store) {
+fun SettingsScreen(store: Store, theme: Int, accent: Int, onTheme: (Int) -> Unit, onAccent: (Int) -> Unit) {
+    val ctx = LocalContext.current
     var ram by remember { mutableStateOf(store.ramMb.toFloat()) }
     var java by remember { mutableStateOf(store.java) }
     var renderer by remember { mutableStateOf(store.renderer) }
     var args by remember { mutableStateOf(store.jvmArgs) }
+    val palette = listOf(0xFF7C4DFF, 0xFF00BFA5, 0xFFFF5252, 0xFFFFB300, 0xFF448AFF, 0xFF69F0AE).map { it.toInt() }
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Оформление", style = MaterialTheme.typography.titleMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Тёмная", "AMOLED", "Светлая").forEachIndexed { i, n ->
+                FilterChip(theme == i, { onTheme(i) }, label = { Text(n) })
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            palette.forEach { c ->
+                Box(Modifier.size(40.dp).clip(CircleShape).background(Color(c))
+                    .then(if (accent == c) Modifier.border(3.dp, MaterialTheme.colorScheme.onBackground, CircleShape) else Modifier)
+                    .clickable { onAccent(c) })
+            }
+        }
+        Text("Игра", style = MaterialTheme.typography.titleMedium)
         Text("Выделить RAM: ${ram.toInt()} МБ")
         Slider(ram, { ram = it; store.ramMb = it.toInt() }, valueRange = 512f..8192f, steps = 14)
         Text("Java")
@@ -287,12 +354,15 @@ fun SettingsScreen(store: Store) {
             }
         }
         Text("Рендерер")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("GL4ES", "ANGLE", "MobileGlues").forEach {
                 FilterChip(renderer == it, { renderer = it; store.renderer = it }, label = { Text(it) })
             }
         }
         OutlinedTextField(args, { args = it; store.jvmArgs = it },
             label = { Text("JVM-аргументы") }, modifier = Modifier.fillMaxWidth())
+        Text("Управление", style = MaterialTheme.typography.titleMedium)
+        Button(onClick = { ctx.startActivity(Intent(ctx, GameActivity::class.java)) },
+            modifier = Modifier.fillMaxWidth()) { Text("Проверка клавиатуры и мыши") }
     }
 }
