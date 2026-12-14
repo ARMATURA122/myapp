@@ -13,23 +13,33 @@ enum class ProjType(val api: String, val label: String, val dir: String) {
     RESOURCE("resourcepack", "Ресурспаки", "resourcepacks")
 }
 
-data class Mod(val id: String, val title: String, val desc: String, val author: String, val downloads: Int)
+data class Mod(
+    val id: String, val title: String, val desc: String, val author: String,
+    val downloads: Int, val icon: String?, val tags: List<String>
+)
+
+data class SearchResult(val mods: List<Mod>, val total: Int)
 
 object Modrinth {
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
     private fun usesLoader(t: ProjType) = t == ProjType.MOD || t == ProjType.MODPACK
 
-    fun search(q: String, mc: String, loader: String, type: ProjType): List<Mod> {
+    fun search(q: String, mc: String, loader: String, type: ProjType, offset: Int): SearchResult {
         val parts = arrayListOf("[\"project_type:${type.api}\"]", "[\"versions:$mc\"]")
         if (usesLoader(type)) parts.add("[\"categories:$loader\"]")
         val facets = "[" + parts.joinToString(",") + "]"
-        val url = "https://api.modrinth.com/v2/search?query=${enc(q)}&limit=20&facets=${enc(facets)}"
-        val hits = JSONObject(Net.getString(url)).getJSONArray("hits")
-        return (0 until hits.length()).map {
+        val url = "https://api.modrinth.com/v2/search?query=${enc(q)}&limit=20&offset=$offset&facets=${enc(facets)}"
+        val root = JSONObject(Net.getString(url))
+        val hits = root.getJSONArray("hits")
+        val mods = (0 until hits.length()).map {
             val o = hits.getJSONObject(it)
+            val cats = o.optJSONArray("categories")
+            val tags = if (cats == null) emptyList() else (0 until cats.length()).map { i -> cats.getString(i) }
             Mod(o.getString("project_id"), o.getString("title"), o.getString("description"),
-                o.getString("author"), o.getInt("downloads"))
+                o.getString("author"), o.getInt("downloads"),
+                o.optString("icon_url").ifEmpty { null }, tags)
         }
+        return SearchResult(mods, root.optInt("total_hits", mods.size))
     }
 
     fun install(id: String, mc: String, loader: String, type: ProjType, root: File): String {

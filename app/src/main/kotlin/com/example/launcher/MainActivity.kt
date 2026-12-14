@@ -106,18 +106,23 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun App(store: Store, theme: Int, accent: Int, onTheme: (Int) -> Unit, onAccent: (Int) -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val g = remember { GameState(store) }
     var tab by remember { mutableStateOf(0) }
     var accounts by remember { mutableStateOf(store.accounts) }
     var selected by remember { mutableStateOf(store.selected) }
+    LaunchedEffect(Unit) { loadVersions(g) }
+    LaunchedEffect(selected) { g.nick = selected }
     val wide = LocalConfiguration.current.screenWidthDp >= 600
-    val navItems = listOf("Игра" to Icons.Default.Home, "Моды" to Icons.Default.Search,
+    val navItems = listOf("Главная" to Icons.Default.Home, "Загрузки" to Icons.Default.Search,
         "Аккаунты" to Icons.Default.Person, "Настройки" to Icons.Default.Settings)
 
-    val content: @Composable (Modifier) -> Unit = { m ->
-        Box(m.fillMaxSize().padding(16.dp)) {
+    val page: @Composable (Modifier) -> Unit = { m ->
+        Box(m.fillMaxSize().padding(12.dp)) {
             when (tab) {
-                0 -> PlayScreen(store, selected)
-                1 -> ModsScreen(store)
+                0 -> HomeScreen(g, !wide)
+                1 -> DownloadsScreen(store, g, wide)
                 2 -> AccountsScreen(accounts, selected,
                     onAdd = { n -> accounts = (accounts + n).distinct(); store.accounts = accounts
                         selected = n; store.selected = n },
@@ -128,6 +133,7 @@ fun App(store: Store, theme: Int, accent: Int, onTheme: (Int) -> Unit, onAccent:
             }
         }
     }
+    val launch: () -> Unit = { scope.launch { prepareGame(ctx, g, store) } }
 
     if (wide) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -138,7 +144,9 @@ fun App(store: Store, theme: Int, accent: Int, onTheme: (Int) -> Unit, onAccent:
                             icon = { Icon(icon, name) }, label = { Text(name) })
                     }
                 }
-                content(Modifier.weight(1f))
+                page(Modifier.weight(1f))
+                RightPanel(Modifier.width(230.dp).fillMaxHeight(), g,
+                    onAccount = { tab = 2 }, onSettings = { tab = 3 }, onLaunch = launch)
             }
         }
     } else {
@@ -149,157 +157,11 @@ fun App(store: Store, theme: Int, accent: Int, onTheme: (Int) -> Unit, onAccent:
                         icon = { Icon(icon, name) }, label = { Text(name) })
                 }
             }
-        }) { pad -> content(Modifier.padding(pad)) }
+        }) { pad -> page(Modifier.padding(pad)) }
     }
 }
 
 fun gameDir(ctx: Context): File = File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "game")
-
-@Composable
-fun PlayScreen(store: Store, selected: String) {
-    val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var ram by remember { mutableStateOf(ramInfo(ctx)) }
-    var versions by remember { mutableStateOf<List<VersionInfo>>(emptyList()) }
-    var snapshots by remember { mutableStateOf(false) }
-    var version by remember { mutableStateOf(store.version) }
-    var menu by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf("") }
-    var progress by remember { mutableStateOf(0f) }
-    var busy by remember { mutableStateOf(false) }
-    var command by remember { mutableStateOf("") }
-
-    LaunchedEffect(Unit) { while (true) { ram = ramInfo(ctx); delay(1000) } }
-    LaunchedEffect(Unit) {
-        status = try {
-            versions = withContext(Dispatchers.IO) { Minecraft.versions() }
-            ""
-        } catch (e: Exception) { "Нет сети: ${e.message}" }
-    }
-
-    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Аккаунт: ${if (selected.isEmpty()) "не выбран" else selected}",
-            style = MaterialTheme.typography.titleMedium)
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp)) {
-                Text("RAM занято: ${ram.first} МБ")
-                Text("RAM свободно: ${ram.second} МБ")
-                Text("Всего: ${ram.third} МБ")
-                Text("FPS: появится вместе с запуском игры")
-            }
-        }
-        Box {
-            OutlinedButton(onClick = { menu = true }, modifier = Modifier.fillMaxWidth()) {
-                Text(if (version.isEmpty()) "Выбрать версию" else "Версия: $version")
-            }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                versions.filter { snapshots || it.type == "release" }.forEach { v ->
-                    DropdownMenuItem(text = { Text(v.id) }, onClick = {
-                        version = v.id; store.version = v.id; menu = false
-                    })
-                }
-            }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(snapshots, { snapshots = it })
-            Text("Показывать снапшоты")
-        }
-        Button(
-            onClick = {
-                val v = versions.firstOrNull { it.id == version } ?: return@Button
-                scope.launch {
-                    busy = true; progress = 0f; status = "Загрузка..."
-                    try {
-                        val root = gameDir(ctx)
-                        withContext(Dispatchers.IO) {
-                            Minecraft.download(root, v) { d, t -> progress = d / t.toFloat() }
-                        }
-                        val acc = Account(selected.ifEmpty { "Player" })
-                        command = Minecraft.buildCommand(root, v.id, acc.nick, acc.uuid,
-                            store.ramMb, store.jvmArgs).joinToString(" ")
-                        status = "Готово: ${v.id}"
-                    } catch (e: Exception) { status = "Ошибка: ${e.message}" }
-                    busy = false
-                }
-            },
-            enabled = !busy && version.isNotEmpty(), modifier = Modifier.fillMaxWidth()
-        ) { Text("Скачать версию") }
-        if (busy) LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
-        if (status.isNotEmpty()) Text(status)
-        Button(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) {
-            Text("Играть (нужно ядро Pojav — этап 2б)")
-        }
-        if (command.isNotEmpty()) {
-            Text("Команда запуска:", style = MaterialTheme.typography.labelLarge)
-            SelectionContainer { Text(command, maxLines = 8, style = MaterialTheme.typography.bodySmall) }
-        }
-    }
-}
-
-@Composable
-fun ModsScreen(store: Store) {
-    val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var query by remember { mutableStateOf("") }
-    var type by remember { mutableStateOf(ProjType.MOD) }
-    var loader by remember { mutableStateOf(store.loader) }
-    var mods by remember { mutableStateOf<List<Mod>>(emptyList()) }
-    var status by remember { mutableStateOf("") }
-    val mc = store.version
-
-    fun search() {
-        if (mc.isEmpty()) { status = "Сначала выбери версию на вкладке «Игра»"; return }
-        scope.launch {
-            status = "Поиск..."
-            status = try {
-                mods = withContext(Dispatchers.IO) { Modrinth.search(query, mc, loader, type) }
-                if (mods.isEmpty()) "Ничего не найдено" else ""
-            } catch (e: Exception) { "Ошибка: ${e.message}" }
-        }
-    }
-
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Modrinth для ${if (mc.isEmpty()) "—" else mc}", style = MaterialTheme.typography.titleMedium)
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ProjType.values().forEach {
-                FilterChip(type == it, { type = it; mods = emptyList() }, label = { Text(it.label) })
-            }
-        }
-        OutlinedTextField(query, { query = it }, label = { Text("Поиск") },
-            singleLine = true, modifier = Modifier.fillMaxWidth())
-        if (type == ProjType.MOD || type == ProjType.MODPACK) {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("fabric", "forge", "neoforge", "quilt").forEach {
-                    FilterChip(loader == it, { loader = it; store.loader = it }, label = { Text(it) })
-                }
-            }
-        }
-        Button(onClick = { search() }, modifier = Modifier.fillMaxWidth()) { Text("Найти") }
-        if (status.isNotEmpty()) Text(status)
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(mods) { m ->
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp)) {
-                        Text(m.title, style = MaterialTheme.typography.titleSmall)
-                        Text("${m.author} • ${m.downloads} загрузок", style = MaterialTheme.typography.labelSmall)
-                        Text(m.desc, maxLines = 2, style = MaterialTheme.typography.bodySmall)
-                        TextButton(onClick = {
-                            scope.launch {
-                                status = "Установка ${m.title}..."
-                                status = try {
-                                    val name = withContext(Dispatchers.IO) {
-                                        Modrinth.install(m.id, mc, loader, type, gameDir(ctx))
-                                    }
-                                    "Установлено: $name"
-                                } catch (e: Exception) { "Ошибка: ${e.message}" }
-                            }
-                        }) { Text("Установить") }
-                    }
-                }
-            }
-        }
-    }
-}
 
 @Composable
 fun AccountsScreen(accounts: List<String>, selected: String,

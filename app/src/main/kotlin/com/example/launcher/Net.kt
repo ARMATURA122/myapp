@@ -20,6 +20,8 @@ object Net {
     fun getString(url: String): String =
         open(url).inputStream.bufferedReader().use { it.readText() }
 
+    fun getBytes(url: String): ByteArray = open(url).inputStream.use { it.readBytes() }
+
     fun fileSha1(f: File): String {
         val md = MessageDigest.getInstance("SHA-1")
         f.inputStream().use { s ->

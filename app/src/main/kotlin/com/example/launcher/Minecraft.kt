@@ -6,7 +6,7 @@ import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 
-data class VersionInfo(val id: String, val type: String, val url: String)
+data class VersionInfo(val id: String, val type: String, val url: String, val time: String)
 
 object Minecraft {
     fun versions(): List<VersionInfo> {
@@ -14,7 +14,7 @@ object Minecraft {
         val a = j.getJSONArray("versions")
         return (0 until a.length()).map {
             val o = a.getJSONObject(it)
-            VersionInfo(o.getString("id"), o.getString("type"), o.getString("url"))
+            VersionInfo(o.getString("id"), o.getString("type"), o.getString("url"), o.optString("releaseTime"))
         }
     }
 
