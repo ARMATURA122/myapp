@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MintDesk</string>
+    <string name="service_desc">Показывает панель задач MintDesk поверх приложений и кнопки Назад, Домой, Обзор.</string>
+</resources>
