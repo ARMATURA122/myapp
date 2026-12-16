@@ -38,7 +38,7 @@ object Apps {
         val w = (dm.widthPixels * 0.6).toInt()
         val h = (dm.heightPixels * 0.7).toInt()
         val l = ctx.dp(60) + (n % 6) * ctx.dp(32)
-        val t = ctx.dp(30) + (n % 6) * ctx.dp(32)
+        val t = ctx.dp(46) + (n % 6) * ctx.dp(32)
         return Rect(l, t, l + w, t + h)
     }
 }

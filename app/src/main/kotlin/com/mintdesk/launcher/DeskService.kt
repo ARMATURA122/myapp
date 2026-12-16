@@ -8,14 +8,13 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
-import android.widget.LinearLayout
-import android.widget.TextView
+import android.widget.Toast
 
-/** Панель задач MintDesk поверх любых приложений (через специальные возможности). */
+/** Док MintDesk поверх любых приложений (через специальные возможности). */
 class DeskService : AccessibilityService() {
     private lateinit var wm: WindowManager
     private lateinit var prefs: Prefs
-    private var bar: TaskbarBar? = null
+    private var dock: DockView? = null
     private var menu: StartMenu? = null
     private var launched = 0
 
@@ -23,61 +22,72 @@ class DeskService : AccessibilityService() {
         super.onServiceConnected()
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         prefs = Prefs(this)
-        val b = TaskbarBar(this, prefs)
-        bar = b
-
-        fun nav(sym: String, action: Int) {
-            val t = TextView(this)
-            t.text = sym
-            t.textSize = 18f
-            t.setTextColor(prefs.fg)
-            t.gravity = Gravity.CENTER
-            t.setPadding(dp(16), 0, dp(16), 0)
-            t.setOnClickListener { performGlobalAction(action) }
-            b.middle.addView(t, LinearLayout.LayoutParams(WRAP, MATCH))
-        }
-        nav("◀", GLOBAL_ACTION_BACK)
-        nav("●", GLOBAL_ACTION_HOME)
-        nav("▣", GLOBAL_ACTION_RECENTS)
-        b.startButton.setOnClickListener { toggleMenu() }
-
+        val d = DockView(this, prefs)
+        dock = d
+        d.startButton.setOnClickListener { toggleMenu() }
+        fillDock()
         val lp = WindowManager.LayoutParams(
-            MATCH, dp(48),
+            WRAP, WRAP,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                     WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                     WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         )
-        lp.gravity = Gravity.BOTTOM
-        wm.addView(b, lp)
+        lp.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+        lp.y = dp(10)
+        wm.addView(d, lp)
+    }
+
+    private fun fillDock() {
+        val d = dock ?: return
+        prefs = Prefs(this)
+        d.items.removeAllViews()
+        d.chip("◀", false) { performGlobalAction(GLOBAL_ACTION_BACK) }
+        d.chip("●", false) { performGlobalAction(GLOBAL_ACTION_HOME) }
+        d.chip("▣", false) { performGlobalAction(GLOBAL_ACTION_RECENTS) }
+        val apps = Apps.load(this)
+        val pinned = prefs.dock
+        if (pinned.isNotEmpty()) d.separator()
+        for (pkg in pinned) {
+            val a = apps.firstOrNull { it.pkg == pkg } ?: continue
+            d.icon(a.icon.copy(), { launchWindowed(a.pkg) })
+        }
+    }
+
+    private fun launchWindowed(pkg: String) {
+        Apps.launch(this, pkg, Apps.cascadeBounds(this, launched++))
     }
 
     private fun toggleMenu() {
         if (menu != null) { closeMenu(); return }
-        val side: List<Pair<String, () -> Unit>> = listOf(
+        val actions: List<Pair<String, () -> Unit>> = listOf(
             "Открыть MintDesk" to {
                 closeMenu()
                 startActivity(Intent(this, HomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
         )
-        val m = StartMenu(this, prefs, Apps.load(this), side) { a ->
-            closeMenu()
-            Apps.launch(this, a.pkg, Apps.cascadeBounds(this, launched++))
-        }
+        val m = StartMenu(this, prefs, Apps.load(this), actions,
+            onApp = { a -> closeMenu(); launchWindowed(a.pkg) },
+            onLong = { a ->
+                if (!prefs.dock.contains(a.pkg)) prefs.dock = prefs.dock + a.pkg
+                fillDock()
+                Toast.makeText(this, "«${a.label}» закреплено в доке", Toast.LENGTH_SHORT).show()
+            })
         m.setOnTouchListener { _, e ->
             if (e.action == MotionEvent.ACTION_OUTSIDE) { closeMenu(); true } else false
         }
+        val dm = resources.displayMetrics
         val lp = WindowManager.LayoutParams(
-            dp(520), dp(420),
+            minOf(dp(700), dm.widthPixels - dp(40)),
+            minOf(dp(480), dm.heightPixels - dp(150)),
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
                     WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT
         )
-        lp.gravity = Gravity.BOTTOM or Gravity.START
-        lp.x = dp(6)
-        lp.y = dp(54)
+        lp.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+        lp.y = dp(86)
         menu = m
         wm.addView(m, lp)
     }
@@ -89,17 +99,18 @@ class DeskService : AccessibilityService() {
 
     override fun onAccessibilityEvent(e: AccessibilityEvent) {
         if (e.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
-        // на самом рабочем столе MintDesk своя панель, оверлей прячем
+        // на самом рабочем столе MintDesk свой док, оверлей прячем
         val onDesk = e.className?.toString() == HomeActivity::class.java.name
-        bar?.visibility = if (onDesk) View.GONE else View.VISIBLE
+        dock?.visibility = if (onDesk) View.GONE else View.VISIBLE
+        if (!onDesk) fillDock()
     }
 
     override fun onInterrupt() {}
 
     override fun onDestroy() {
         closeMenu()
-        bar?.let { try { wm.removeView(it) } catch (e: Exception) { } }
-        bar = null
+        dock?.let { try { wm.removeView(it) } catch (e: Exception) { } }
+        dock = null
         super.onDestroy()
     }
 }

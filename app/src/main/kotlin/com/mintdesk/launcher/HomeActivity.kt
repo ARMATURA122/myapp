@@ -14,11 +14,13 @@ import android.os.StatFs
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
+import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.MediaController
 import android.widget.ScrollView
+import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import android.widget.VideoView
@@ -27,10 +29,12 @@ class HomeActivity : Activity() {
     private lateinit var prefs: Prefs
     private lateinit var wall: WallpaperView
     private lateinit var layer: FrameLayout
-    private lateinit var bar: TaskbarBar
+    private lateinit var top: TopBar
+    private lateinit var dock: DockView
     private lateinit var menu: StartMenu
+    private lateinit var iconCol: LinearLayout
+    private var allApps: List<AppInfo> = emptyList()
     private val windows = ArrayList<WindowFrame>()
-    private val chips = HashMap<WindowFrame, TextView>()
     private var launched = 0
 
     private val reqWall = 11
@@ -40,43 +44,196 @@ class HomeActivity : Activity() {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
         window.setBackgroundDrawable(ColorDrawable(Color.BLACK))
+        val wlp = window.attributes
+        wlp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        window.attributes = wlp
         immersive()
+        allApps = Apps.load(this)
 
         val root = FrameLayout(this)
         wall = WallpaperView(this)
         root.addView(wall, FrameLayout.LayoutParams(MATCH, MATCH))
 
-        val col = LinearLayout(this)
-        col.orientation = LinearLayout.VERTICAL
+        val content = LinearLayout(this)
+        content.orientation = LinearLayout.VERTICAL
+        top = TopBar(this, prefs)
+        content.addView(top, LinearLayout.LayoutParams(MATCH, dp(30)))
         layer = FrameLayout(this)
-        col.addView(layer, LinearLayout.LayoutParams(MATCH, 0, 1f))
-        bar = TaskbarBar(this, prefs)
-        col.addView(bar, LinearLayout.LayoutParams(MATCH, dp(48)))
-        root.addView(col, FrameLayout.LayoutParams(MATCH, MATCH))
+        content.addView(layer, LinearLayout.LayoutParams(MATCH, 0, 1f))
+        content.addView(View(this), LinearLayout.LayoutParams(MATCH, dp(72)))
+        root.addView(content, FrameLayout.LayoutParams(MATCH, MATCH))
 
-        val side: List<Pair<String, () -> Unit>> = listOf(
-            "Просмотр медиа" to { hideMenu(); pick(reqView) },
-            "Монитор системы" to { hideMenu(); openMonitor() },
+        dock = DockView(this, prefs)
+        val dlp = FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+        dlp.bottomMargin = dp(10)
+        root.addView(dock, dlp)
+
+        val actions: List<Pair<String, () -> Unit>> = listOf(
+            "Медиа" to { hideMenu(); pick(reqView) },
+            "Монитор" to { hideMenu(); openMonitor() },
             "Настройки" to { hideMenu(); openSettings() }
         )
-        menu = StartMenu(this, prefs, Apps.load(this), side) { a ->
-            hideMenu()
-            Apps.launch(this, a.pkg, Apps.cascadeBounds(this, launched++))
-        }
-        val mlp = FrameLayout.LayoutParams(dp(520), dp(420), Gravity.BOTTOM or Gravity.START)
-        mlp.bottomMargin = dp(54)
-        mlp.leftMargin = dp(6)
+        menu = StartMenu(this, prefs, allApps, actions,
+            onApp = { a -> hideMenu(); launchApp(a.pkg) },
+            onLong = { a -> appDialog(a) })
+        val dm = resources.displayMetrics
+        val mlp = FrameLayout.LayoutParams(
+            minOf(dp(700), dm.widthPixels - dp(40)),
+            minOf(dp(480), dm.heightPixels - dp(150)),
+            Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+        )
+        mlp.bottomMargin = dp(86)
         root.addView(menu, mlp)
         menu.visibility = View.GONE
 
-        bar.startButton.setOnClickListener {
-            menu.visibility = if (menu.visibility == View.VISIBLE) View.GONE else View.VISIBLE
-        }
+        dock.startButton.setOnClickListener { toggleMenu() }
+        top.menuLabel.setOnClickListener { toggleMenu() }
+        top.wifi.setOnClickListener { safeStart(Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY)) }
+        top.vol.setOnClickListener { safeStart(Intent(Settings.Panel.ACTION_VOLUME)) }
+        top.batt.setOnClickListener { openMonitor() }
         layer.setOnClickListener { hideMenu() }
         layer.setOnLongClickListener { desktopMenu(); true }
 
+        root.setOnApplyWindowInsetsListener { _, ins ->
+            val c = ins.displayCutout
+            content.setPadding(c?.safeInsetLeft ?: 0, 0, c?.safeInsetRight ?: 0, 0)
+            ins
+        }
+
+        buildDesktop()
         setContentView(root)
         wall.set(prefs.wallpaper)
+        refreshDock()
+    }
+
+    // ---------- рабочий стол ----------
+    private fun buildDesktop() {
+        if (prefs.widgets) {
+            val w = LinearLayout(this)
+            w.orientation = LinearLayout.VERTICAL
+            w.addView(ClockWidget(this, prefs), LinearLayout.LayoutParams(MATCH, WRAP))
+            w.addView(MonitorWidget(this, prefs),
+                LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(10) })
+            val lp = FrameLayout.LayoutParams(dp(250), WRAP, Gravity.TOP or Gravity.END)
+            lp.topMargin = dp(10)
+            lp.rightMargin = dp(14)
+            layer.addView(w, lp)
+        }
+        val sv = ScrollView(this)
+        sv.isVerticalScrollBarEnabled = false
+        iconCol = LinearLayout(this)
+        iconCol.orientation = LinearLayout.VERTICAL
+        iconCol.setPadding(dp(8), dp(8), dp(8), dp(8))
+        sv.addView(iconCol)
+        layer.addView(sv, FrameLayout.LayoutParams(dp(104), MATCH, Gravity.START))
+        refreshDesktop()
+    }
+
+    private fun refreshDesktop() {
+        iconCol.removeAllViews()
+        for (e in prefs.desk) {
+            val item = desktopItem(e) ?: continue
+            iconCol.addView(item, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(6) })
+        }
+    }
+
+    private fun desktopItem(e: String): View? {
+        val label: String
+        val icon: View
+        if (e.startsWith("builtin:")) {
+            val (g, l) = when (e.removePrefix("builtin:")) {
+                "media" -> "🖼" to "Медиа"
+                "monitor" -> "📈" to "Монитор"
+                else -> "⚙" to "Настройки"
+            }
+            label = l
+            val t = TextView(this)
+            t.text = g
+            t.textSize = 26f
+            t.gravity = Gravity.CENTER
+            t.background = roundedBg(prefs.panel, dp(prefs.radius), dp(1), prefs.hair)
+            icon = t
+        } else {
+            val a = allApps.firstOrNull { it.pkg == e.removePrefix("app:") } ?: return null
+            label = a.label
+            val iv = ImageView(this)
+            iv.setImageDrawable(a.icon.copy())
+            icon = iv
+        }
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.gravity = Gravity.CENTER_HORIZONTAL
+        box.setPadding(dp(2), dp(6), dp(2), dp(4))
+        box.addView(icon, LinearLayout.LayoutParams(dp(52), dp(52)))
+        val tv = TextView(this)
+        tv.text = label
+        tv.textSize = 12f
+        tv.maxLines = 2
+        tv.gravity = Gravity.CENTER
+        tv.setTextColor(Color.WHITE)
+        tv.setShadowLayer(5f, 0f, 1f, Color.BLACK)
+        tv.setPadding(0, dp(3), 0, 0)
+        box.addView(tv, LinearLayout.LayoutParams(MATCH, WRAP))
+        box.setOnClickListener { runEntry(e) }
+        box.setOnLongClickListener {
+            AlertDialog.Builder(this).setMessage("Убрать «$label» с рабочего стола?")
+                .setPositiveButton("Убрать") { _, _ -> prefs.desk = prefs.desk - e; refreshDesktop() }
+                .setNegativeButton("Отмена", null).show()
+            true
+        }
+        return box
+    }
+
+    private fun runEntry(e: String) {
+        when {
+            e == "builtin:media" -> pick(reqView)
+            e == "builtin:monitor" -> openMonitor()
+            e == "builtin:settings" -> openSettings()
+            e.startsWith("app:") -> launchApp(e.removePrefix("app:"))
+        }
+    }
+
+    private fun launchApp(pkg: String) {
+        Apps.launch(this, pkg, Apps.cascadeBounds(this, launched++))
+    }
+
+    private fun appDialog(a: AppInfo) {
+        AlertDialog.Builder(this).setTitle(a.label)
+            .setItems(arrayOf("Закрепить в доке", "Добавить на рабочий стол")) { _, i ->
+                if (i == 0) {
+                    if (!prefs.dock.contains(a.pkg)) prefs.dock = prefs.dock + a.pkg
+                    refreshDock()
+                } else {
+                    val e = "app:${a.pkg}"
+                    if (!prefs.desk.contains(e)) prefs.desk = prefs.desk + e
+                    refreshDesktop()
+                }
+                Toast.makeText(this, "Готово", Toast.LENGTH_SHORT).show()
+            }.show()
+    }
+
+    // ---------- док ----------
+    private fun refreshDock() {
+        dock.items.removeAllViews()
+        for (pkg in prefs.dock) {
+            val a = allApps.firstOrNull { it.pkg == pkg } ?: continue
+            dock.icon(a.icon.copy(), { launchApp(pkg) }, {
+                AlertDialog.Builder(this).setMessage("Убрать «${a.label}» из дока?")
+                    .setPositiveButton("Убрать") { _, _ -> prefs.dock = prefs.dock - pkg; refreshDock() }
+                    .setNegativeButton("Отмена", null).show()
+            })
+        }
+        if (windows.isNotEmpty() && prefs.dock.isNotEmpty()) dock.separator()
+        for (w in windows) {
+            dock.chip(w.glyph, w.visibility == View.VISIBLE) { toggleMin(w) }
+        }
+    }
+
+    private fun toggleMenu() {
+        if (menu.visibility == View.VISIBLE) hideMenu() else {
+            menu.visibility = View.VISIBLE
+            menu.bringToFront()
+        }
     }
 
     private fun hideMenu() { menu.visibility = View.GONE }
@@ -102,36 +259,23 @@ class HomeActivity : Activity() {
     override fun onBackPressed() { hideMenu() }
 
     // ---------- окна ----------
-    private fun openWindow(title: String, content: View): WindowFrame {
-        val w = WindowFrame(this, title, content, prefs, { closeWindow(it) }, { toggleMin(it) })
+    private fun openWindow(title: String, glyph: String, content: View): WindowFrame {
+        val w = WindowFrame(this, title, glyph, content, prefs, { closeWindow(it) }, { toggleMin(it) })
         val lw = maxOf(layer.width, dp(600))
         val lh = maxOf(layer.height, dp(360))
-        layer.addView(w, FrameLayout.LayoutParams((lw * 0.55).toInt(), (lh * 0.72).toInt()))
+        layer.addView(w, FrameLayout.LayoutParams((lw * 0.5).toInt(), (lh * 0.72).toInt()))
         val n = windows.size % 6
-        w.x = (dp(30) + n * dp(30)).toFloat()
-        w.y = (dp(16) + n * dp(26)).toFloat()
+        w.x = (dp(120) + n * dp(30)).toFloat()
+        w.y = (dp(14) + n * dp(26)).toFloat()
         windows.add(w)
-
-        val chip = TextView(this)
-        chip.text = title
-        chip.maxLines = 1
-        chip.textSize = 13f
-        chip.setTextColor(prefs.fg)
-        chip.gravity = Gravity.CENTER
-        chip.setPadding(dp(12), 0, dp(12), 0)
-        chip.background = roundedBg(prefs.bar2, dp(8), dp(1), prefs.accent)
-        chip.setOnClickListener { toggleMin(w) }
-        val clp = LinearLayout.LayoutParams(WRAP, dp(34))
-        clp.rightMargin = dp(6)
-        bar.middle.addView(chip, clp)
-        chips[w] = chip
+        refreshDock()
         return w
     }
 
     private fun closeWindow(w: WindowFrame) {
         layer.removeView(w)
         windows.remove(w)
-        chips.remove(w)?.let { bar.middle.removeView(it) }
+        refreshDock()
     }
 
     private fun toggleMin(w: WindowFrame) {
@@ -141,15 +285,16 @@ class HomeActivity : Activity() {
             w.visibility = View.VISIBLE
             w.bringToFront()
         }
+        refreshDock()
     }
 
     private fun desktopMenu() {
+        val wl = if (prefs.widgets) "Скрыть виджеты" else "Показать виджеты"
         AlertDialog.Builder(this)
-            .setItems(arrayOf("Сменить обои", "Просмотр медиа", "Монитор системы", "Настройки")) { _, i ->
+            .setItems(arrayOf("Сменить обои", wl, "Настройки")) { _, i ->
                 when (i) {
                     0 -> pick(reqWall)
-                    1 -> pick(reqView)
-                    2 -> openMonitor()
+                    1 -> { prefs.widgets = !prefs.widgets; recreate() }
                     else -> openSettings()
                 }
             }.show()
@@ -203,7 +348,7 @@ class HomeActivity : Activity() {
             iv.setImageDrawable(Media.drawable(this, uri, 2048))
             box.addView(iv, FrameLayout.LayoutParams(MATCH, MATCH))
         }
-        openWindow(uri.lastPathSegment?.substringAfterLast('/') ?: "Медиа", box)
+        openWindow(uri.lastPathSegment?.substringAfterLast('/') ?: "Медиа", "🖼", box)
     }
 
     // ---------- монитор ----------
@@ -227,7 +372,7 @@ class HomeActivity : Activity() {
         tv.setTextColor(prefs.fg)
         tv.textSize = 14f
         tv.typeface = Typeface.MONOSPACE
-        tv.setPadding(dp(14), dp(12), dp(14), dp(12))
+        tv.setPadding(dp(16), dp(14), dp(16), dp(14))
         val upd = object : Runnable {
             override fun run() {
                 tv.text = monitorText()
@@ -238,14 +383,14 @@ class HomeActivity : Activity() {
             override fun onViewAttachedToWindow(v: View) { upd.run() }
             override fun onViewDetachedFromWindow(v: View) { tv.removeCallbacks(upd) }
         })
-        openWindow("Монитор системы", tv)
+        openWindow("Монитор системы", "📈", tv)
     }
 
     // ---------- настройки ----------
     private fun openSettings() {
         val col = LinearLayout(this)
         col.orientation = LinearLayout.VERTICAL
-        col.setPadding(dp(14), dp(10), dp(14), dp(14))
+        col.setPadding(dp(16), dp(8), dp(16), dp(16))
 
         fun head(t: String) {
             val v = TextView(this)
@@ -253,7 +398,7 @@ class HomeActivity : Activity() {
             v.textSize = 15f
             v.setTypeface(null, Typeface.BOLD)
             v.setTextColor(prefs.accent)
-            v.setPadding(0, dp(14), 0, dp(4))
+            v.setPadding(0, dp(16), 0, dp(6))
             col.addView(v)
         }
         fun hint(t: String) {
@@ -268,43 +413,64 @@ class HomeActivity : Activity() {
             val v = TextView(this)
             v.text = t
             v.textSize = 14f
-            v.setTextColor(0xFF1B1B1B.toInt())
+            v.setTextColor(0xFF111111.toInt())
             v.gravity = Gravity.CENTER
-            v.background = roundedBg(prefs.accent, dp(8))
+            v.background = roundedBg(prefs.accent, dp(prefs.radius))
             v.setOnClickListener { f() }
-            val lp = LinearLayout.LayoutParams(MATCH, dp(40))
-            lp.topMargin = dp(6)
-            col.addView(v, lp)
+            col.addView(v, LinearLayout.LayoutParams(MATCH, dp(42)).apply { topMargin = dp(6) })
+        }
+        fun slider(min: Int, max: Int, value: Int, onDone: (Int) -> Unit) {
+            val s = SeekBar(this)
+            s.max = max - min
+            s.progress = value - min
+            s.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {}
+                override fun onStartTrackingTouch(sb: SeekBar?) {}
+                override fun onStopTrackingTouch(sb: SeekBar?) { onDone((sb?.progress ?: 0) + min) }
+            })
+            col.addView(s, LinearLayout.LayoutParams(MATCH, WRAP))
+        }
+
+        head("Тема")
+        val themes = LinearLayout(this)
+        for ((i, p) in PRESETS.withIndex()) {
+            val c = TextView(this)
+            c.text = p.name
+            c.textSize = 12f
+            c.gravity = Gravity.CENTER
+            c.setTextColor(if (p.dark) 0xFFF2F2F2.toInt() else 0xFF1B1B1B.toInt())
+            c.background = roundedBg((0xFF shl 24) or p.panel, dp(10), dp(2),
+                if (i == prefs.presetIdx) p.accent else Color.TRANSPARENT)
+            c.setOnClickListener { prefs.presetIdx = i; recreate() }
+            themes.addView(c, LinearLayout.LayoutParams(dp(62), dp(40)).apply { rightMargin = dp(6) })
+        }
+        val hs = android.widget.HorizontalScrollView(this)
+        hs.addView(themes)
+        col.addView(hs)
+
+        head("Прозрачность панелей")
+        slider(60, 255, prefs.alpha) { prefs.alpha = it; recreate() }
+        head("Скругление")
+        slider(0, 28, prefs.radius) { prefs.radius = it; recreate() }
+        btn(if (prefs.lightsLeft) "Кнопки окон: слева (переключить)" else "Кнопки окон: справа (переключить)") {
+            prefs.lightsLeft = !prefs.lightsLeft
+            recreate()
+        }
+        btn(if (prefs.widgets) "Виджеты: включены" else "Виджеты: выключены") {
+            prefs.widgets = !prefs.widgets
+            recreate()
         }
 
         head("Обои")
         btn("Выбрать фото / GIF / видео") { pick(reqWall) }
         btn("Сбросить обои") { prefs.wallpaper = null; wall.set(null) }
 
-        head("Акцентный цвет")
-        val row = LinearLayout(this)
-        for (c in listOf(0xFF87CF3E, 0xFF00BFA5, 0xFFFF5252, 0xFFFFB300, 0xFF448AFF, 0xFFB388FF)) {
-            val dot = View(this)
-            dot.background = roundedBg(c.toInt(), dp(18))
-            dot.setOnClickListener { prefs.accent = c.toInt(); recreate() }
-            val lp = LinearLayout.LayoutParams(dp(36), dp(36))
-            lp.rightMargin = dp(10)
-            row.addView(dot, lp)
-        }
-        col.addView(row)
-
-        head("Тема")
-        btn(if (prefs.dark) "Переключить на светлую" else "Переключить на тёмную") {
-            prefs.dark = !prefs.dark
-            recreate()
-        }
-
         head("Окна для чужих приложений")
         hint("Нужно включить в «Для разработчиков»: «Окна произвольной формы» (freeform) и «Изменение размера всех приложений». Затем перезагрузить телефон.")
         btn("Открыть «Для разработчиков»") { safeStart(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) }
 
         head("Панель поверх приложений")
-        hint("Включи «MintDesk» в специальных возможностях: панель с Назад / Домой / Обзор и меню «Пуск» появятся над любым приложением.")
+        hint("Включи «MintDesk» в специальных возможностях: док с кнопками Назад / Домой / Обзор появится над любым приложением.")
         btn("Открыть спец. возможности") { safeStart(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
 
         head("Главный экран")
@@ -312,6 +478,6 @@ class HomeActivity : Activity() {
 
         val sv = ScrollView(this)
         sv.addView(col)
-        openWindow("Настройки", sv)
+        openWindow("Настройки", "⚙", sv)
     }
 }

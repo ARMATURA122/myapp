@@ -4,76 +4,62 @@ import android.content.Context
 import android.graphics.Color
 import android.text.Editable
 import android.text.TextWatcher
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.BaseAdapter
 import android.widget.EditText
+import android.widget.GridView
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ListView
 import android.widget.TextView
 
-/** Меню «Пуск» в стиле Mint: слева быстрые пункты, справа поиск и список всех приложений. */
+/** Меню-сетка приложений с поиском. Долгий тап по приложению: закрепить. */
 class StartMenu(
     ctx: Context,
     private val prefs: Prefs,
     private val apps: List<AppInfo>,
-    sidebar: List<Pair<String, () -> Unit>>,
-    private val onApp: (AppInfo) -> Unit
+    actions: List<Pair<String, () -> Unit>>,
+    private val onApp: (AppInfo) -> Unit,
+    private val onLong: (AppInfo) -> Unit
 ) : LinearLayout(ctx) {
     private var shown: List<AppInfo> = apps
-    private val list = ListView(ctx)
+    private val grid = GridView(ctx)
 
     private val adapter = object : BaseAdapter() {
         override fun getCount() = shown.size
         override fun getItem(p: Int): Any = shown[p]
         override fun getItemId(p: Int) = p.toLong()
         override fun getView(p: Int, v: View?, parent: ViewGroup?): View {
-            val row = (v as? LinearLayout) ?: makeRow()
+            val cell = (v as? LinearLayout) ?: makeCell()
             val a = shown[p]
-            (row.getChildAt(0) as ImageView).setImageDrawable(a.icon)
-            (row.getChildAt(1) as TextView).text = a.label
-            return row
+            (cell.getChildAt(0) as ImageView).setImageDrawable(a.icon)
+            (cell.getChildAt(1) as TextView).text = a.label
+            return cell
         }
     }
 
-    private fun makeRow(): LinearLayout {
-        val row = LinearLayout(context)
-        row.orientation = HORIZONTAL
-        row.gravity = android.view.Gravity.CENTER_VERTICAL
-        row.setPadding(dp(10), dp(6), dp(10), dp(6))
-        row.addView(ImageView(context), LayoutParams(dp(32), dp(32)))
+    private fun makeCell(): LinearLayout {
+        val c = LinearLayout(context)
+        c.orientation = VERTICAL
+        c.gravity = Gravity.CENTER_HORIZONTAL
+        c.setPadding(dp(4), dp(10), dp(4), dp(6))
+        c.addView(ImageView(context), LayoutParams(dp(50), dp(50)))
         val t = TextView(context)
         t.setTextColor(prefs.fg)
-        t.textSize = 15f
-        t.maxLines = 1
-        row.addView(t, LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(12) })
-        return row
+        t.textSize = 12f
+        t.maxLines = 2
+        t.gravity = Gravity.CENTER
+        t.setPadding(0, dp(4), 0, 0)
+        c.addView(t, LayoutParams(MATCH, WRAP))
+        return c
     }
 
     init {
-        orientation = HORIZONTAL
-        background = roundedBg(prefs.bg, dp(12), dp(1), prefs.accent)
-        elevation = dp(10).toFloat()
-
-        val side = LinearLayout(ctx)
-        side.orientation = VERTICAL
-        side.setPadding(dp(8), dp(10), dp(8), dp(10))
-        side.setBackgroundColor(0x22000000)
-        for ((name, action) in sidebar) {
-            val b = TextView(ctx)
-            b.text = name
-            b.setTextColor(prefs.fg)
-            b.textSize = 14f
-            b.setPadding(dp(10), dp(12), dp(10), dp(12))
-            b.setOnClickListener { action() }
-            side.addView(b, LayoutParams(MATCH, WRAP))
-        }
-        addView(side, LayoutParams(dp(150), MATCH))
-
-        val right = LinearLayout(ctx)
-        right.orientation = VERTICAL
-        right.setPadding(dp(10), dp(10), dp(10), dp(10))
+        orientation = VERTICAL
+        background = glassBg(prefs, ctx, prefs.radius + 8)
+        elevation = dp(14).toFloat()
+        setPadding(dp(16), dp(16), dp(16), dp(12))
 
         val search = EditText(ctx)
         search.hint = "Поиск приложений"
@@ -81,8 +67,8 @@ class StartMenu(
         search.setTextColor(prefs.fg)
         search.textSize = 15f
         search.isSingleLine = true
-        search.setPadding(dp(12), dp(8), dp(12), dp(8))
-        search.background = roundedBg(prefs.bar2, dp(8), dp(1), prefs.accent)
+        search.setPadding(dp(16), dp(10), dp(16), dp(10))
+        search.background = roundedBg(prefs.soft, dp(24), dp(1), prefs.hair)
         search.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
             override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
@@ -92,14 +78,28 @@ class StartMenu(
                 adapter.notifyDataSetChanged()
             }
         })
-        right.addView(search, LayoutParams(MATCH, WRAP))
+        addView(search, LayoutParams(MATCH, WRAP))
 
-        list.adapter = adapter
-        list.divider = null
-        list.dividerHeight = 0
-        list.setOnItemClickListener { _, _, pos, _ -> onApp(shown[pos]) }
-        right.addView(list, LayoutParams(MATCH, 0, 1f).apply { topMargin = dp(8) })
+        grid.numColumns = 6
+        grid.stretchMode = GridView.STRETCH_COLUMN_WIDTH
+        grid.adapter = adapter
+        grid.setOnItemClickListener { _, _, pos, _ -> onApp(shown[pos]) }
+        grid.setOnItemLongClickListener { _, _, pos, _ -> onLong(shown[pos]); true }
+        addView(grid, LayoutParams(MATCH, 0, 1f).apply { topMargin = dp(10) })
 
-        addView(right, LayoutParams(0, MATCH, 1f))
+        val row = LinearLayout(ctx)
+        row.gravity = Gravity.CENTER
+        for ((name, action) in actions) {
+            val b = TextView(ctx)
+            b.text = name
+            b.textSize = 13f
+            b.setTextColor(prefs.fg)
+            b.gravity = Gravity.CENTER
+            b.setPadding(dp(16), dp(8), dp(16), dp(8))
+            b.background = roundedBg(prefs.soft, dp(18), dp(1), prefs.hair)
+            b.setOnClickListener { action() }
+            row.addView(b, LayoutParams(WRAP, WRAP).apply { leftMargin = dp(5); rightMargin = dp(5) })
+        }
+        addView(row, LayoutParams(MATCH, WRAP).apply { topMargin = dp(8) })
     }
 }

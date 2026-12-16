@@ -8,10 +8,11 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 
-/** Окно внутри рабочего стола: тянется за заголовок, меняет размер за уголок, свернуть / развернуть / закрыть. */
+/** Стеклянное окно: тянется за заголовок, размер меняется за уголок, кнопки-кружки как в macOS. */
 class WindowFrame(
     ctx: Context,
     val title: String,
+    val glyph: String,
     content: View,
     private val prefs: Prefs,
     private val onClose: (WindowFrame) -> Unit,
@@ -30,8 +31,8 @@ class WindowFrame(
     private var resH = 0
 
     init {
-        background = roundedBg(prefs.bg, dp(10), dp(1), prefs.accent)
-        elevation = dp(8).toFloat()
+        background = roundedBg(prefs.winBg, dp(prefs.radius), dp(1), prefs.hair)
+        elevation = dp(12).toFloat()
         clipToOutline = true
 
         val col = LinearLayout(ctx)
@@ -40,31 +41,42 @@ class WindowFrame(
         val bar = LinearLayout(ctx)
         bar.orientation = LinearLayout.HORIZONTAL
         bar.gravity = Gravity.CENTER_VERTICAL
-        bar.setBackgroundColor(prefs.bar2)
-        bar.setPadding(dp(12), 0, dp(6), 0)
+        bar.setBackgroundColor(prefs.soft)
+        bar.setPadding(dp(12), 0, dp(12), 0)
+
+        fun light(color: Int, f: () -> Unit): View {
+            val v = View(ctx)
+            v.background = roundedBg(color, dp(7))
+            v.setOnClickListener { f() }
+            return v
+        }
+        val close = light(0xFFFF5F57.toInt()) { onClose(this) }
+        val mini = light(0xFFFEBC2E.toInt()) { onMinimize(this) }
+        val maxi = light(0xFF28C840.toInt()) { toggleMax() }
 
         val t = TextView(ctx)
         t.text = title
         t.setTextColor(prefs.fg)
-        t.textSize = 14f
+        t.textSize = 13f
         t.maxLines = 1
-        bar.addView(t, LinearLayout.LayoutParams(0, WRAP, 1f))
+        t.gravity = if (prefs.lightsLeft) Gravity.CENTER else Gravity.CENTER_VERTICAL
 
-        fun btn(sym: String, color: Int, f: () -> Unit) {
-            val b = TextView(ctx)
-            b.text = sym
-            b.gravity = Gravity.CENTER
-            b.textSize = 13f
-            b.setTextColor(0xFF1B1B1B.toInt())
-            b.background = roundedBg(color, dp(14))
-            b.setOnClickListener { f() }
-            val lp = LinearLayout.LayoutParams(dp(28), dp(28))
-            lp.leftMargin = dp(6)
-            bar.addView(b, lp)
+        fun addLights() {
+            for (v in listOf(close, mini, maxi)) {
+                val lp = LinearLayout.LayoutParams(dp(14), dp(14))
+                lp.leftMargin = dp(4)
+                lp.rightMargin = dp(4)
+                bar.addView(v, lp)
+            }
         }
-        btn("–", 0xFFFFCC4D.toInt()) { onMinimize(this) }
-        btn("□", prefs.accent) { toggleMax() }
-        btn("✕", 0xFFFF6B6B.toInt()) { onClose(this) }
+        if (prefs.lightsLeft) {
+            addLights()
+            bar.addView(t, LinearLayout.LayoutParams(0, WRAP, 1f))
+            bar.addView(View(ctx), LinearLayout.LayoutParams(dp(54), 1))
+        } else {
+            bar.addView(t, LinearLayout.LayoutParams(0, WRAP, 1f))
+            addLights()
+        }
 
         bar.setOnTouchListener { _, e ->
             when (e.actionMasked) {
@@ -87,13 +99,13 @@ class WindowFrame(
             true
         }
 
-        col.addView(bar, LinearLayout.LayoutParams(MATCH, dp(36)))
+        col.addView(bar, LinearLayout.LayoutParams(MATCH, dp(38)))
         col.addView(content, LinearLayout.LayoutParams(MATCH, 0, 1f))
         addView(col, LayoutParams(MATCH, MATCH))
 
         val handle = View(ctx)
         handle.background = roundedBg(prefs.accent, dp(4))
-        handle.alpha = 0.6f
+        handle.alpha = 0.55f
         handle.setOnTouchListener { _, e ->
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
@@ -111,7 +123,7 @@ class WindowFrame(
             }
             true
         }
-        addView(handle, LayoutParams(dp(22), dp(22), Gravity.BOTTOM or Gravity.END))
+        addView(handle, LayoutParams(dp(20), dp(20), Gravity.BOTTOM or Gravity.END))
     }
 
     private fun toggleMax() {
