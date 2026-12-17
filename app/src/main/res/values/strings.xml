@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="app_name">MintDesk</string>
-    <string name="service_desc">Показывает док MintDesk поверх приложений: кнопки Назад, Домой, Обзор и закреплённые приложения.</string>
-</resources>
