@@ -134,16 +134,16 @@ public final class Hud {
         int col = hpColor(ratio);
 
         g.fill(x, y, x + w, y + h, 0xC00E1015);
-        g.fill(x, y, x + w, y + 2, col);
-        border(g, x, y, w, h, 0x55FFFFFF);
+        g.fill(x, y, x + w, y + 2, Theme.argb(255));
+        border(g, x, y, w, h, Theme.argb(0x99));
 
         RenderSystem.enableBlend();
-        g.setShaderColor(1f, 1f, 1f, 0.22f);
-        g.drawTexture(Fx.BRAND, x + w - 17, y + 6, 12, 24, 0f, 0f, 64, 128, 64, 128);
+        g.setShaderColor(Theme.r(), Theme.g(), Theme.b(), 0.35f);
+        g.drawTexture(Fx.BRAND, x + w - 16, y + 6, 11, 24, 0f, 0f, 96, 204, 96, 204);
         g.setShaderColor(1f, 1f, 1f, 1f);
 
         // иконка врага в рамке
-        g.fill(x + 5, y + 6, x + 45, y + 46, col);
+        g.fill(x + 5, y + 6, x + 45, y + 46, Theme.argb(255));
         g.fill(x + 7, y + 8, x + 43, y + 44, 0xFF14171D);
         if (t instanceof AbstractClientPlayerEntity ap) {
             Identifier tex = ap.getSkinTexture();

@@ -29,6 +29,7 @@ public class PvpVisualsClient implements ClientModInitializer {
 
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             State.tick(mc);
+            EquipAnim.tick(mc);
             while (openKey.wasPressed()) {
                 mc.setScreen(new ConfigScreen(mc.currentScreen));
             }

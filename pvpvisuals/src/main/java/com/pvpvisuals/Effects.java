@@ -77,7 +77,7 @@ public final class Effects {
             case 3:
                 return ParticleTypes.LARGE_SMOKE;
             default:
-                return dust(PvpConfig.COLOR_RGB[c.auraColor], 1.2f);
+                return dust(Theme.rgb(), 1.2f);
         }
     }
 

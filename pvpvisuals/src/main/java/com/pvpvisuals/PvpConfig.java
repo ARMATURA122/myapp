@@ -16,6 +16,8 @@ public class PvpConfig {
     public static final int[] COLOR_RGB = {0xE01818, 0xFF8A1E, 0xA23BFF, 0x22D3EE, 0x34D058, 0xFF5FA8};
     public static final String[] AURA_MODES = {"Всегда", "Мало HP", "Комбо 3+"};
     public static final String[] BRAND_WHO = {"Только я", "Все игроки"};
+    public static final String[] THEME_NAMES = {"Красный", "Малиновый", "Оранжевый", "Фиолетовый", "Голубой", "Зелёный", "Розовый", "Белый"};
+    public static final int[] THEME_RGB = {0xE01818, 0xC8103C, 0xFF7A1E, 0xA23BFF, 0x22D3EE, 0x34D058, 0xFF5FA8, 0xF0F0F0};
 
     // HUD
     public boolean targetHud = true;
@@ -44,11 +46,19 @@ public class PvpConfig {
     public boolean brandBack = true;
     public int brandWho = 0;
     public int brandPulse = 5;
+    public int brandSize = 100;
     public boolean aura = false;
     public int auraStyle = 0;
     public int auraColor = 0;
     public int auraMode = 1;
     public int auraDensity = 2;
+
+    // Мечи и тема
+    public boolean equipAnim = true;
+    public int equipSpeed = 100;
+    public boolean equipFx = true;
+    public int themeRGB = 0xE01818;
+    public boolean tintGif = true;
 
     // Статистика
     public boolean showCps = true;
@@ -151,6 +161,9 @@ public class PvpConfig {
         lowHpThreshold = cl(lowHpThreshold, 1, 20);
         brandWho = cl(brandWho, 0, BRAND_WHO.length - 1);
         brandPulse = cl(brandPulse, 1, 10);
+        brandSize = cl(brandSize, 50, 150);
+        equipSpeed = cl(equipSpeed, 50, 200);
+        themeRGB &= 0xFFFFFF;
         auraStyle = cl(auraStyle, 0, AURA_STYLES.length - 1);
         auraColor = cl(auraColor, 0, COLORS.length - 1);
         auraMode = cl(auraMode, 0, AURA_MODES.length - 1);

@@ -110,6 +110,12 @@ public final class Fx {
                 .overlay(OverlayTexture.DEFAULT_UV).light(light).normal(n, nx, ny, nz).next();
     }
 
+    public static void vtxc(VertexConsumer vc, Matrix4f m, Matrix3f n, float x, float y, float z,
+                            float u, float v, int rgb, int a, int light, float nx, float ny, float nz) {
+        vc.vertex(m, x, y, z).color((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255, a).texture(u, v)
+                .overlay(OverlayTexture.DEFAULT_UV).light(light).normal(n, nx, ny, nz).next();
+    }
+
     private static void render(WorldRenderContext ctx) {
         VertexConsumerProvider vcp = ctx.consumers();
         if (vcp == null || (parts.isEmpty() && swords.isEmpty())) return;
@@ -119,6 +125,7 @@ public final class Fx {
 
         if (!parts.isEmpty()) {
             VertexConsumer vc = vcp.getBuffer(RenderLayer.getEntityTranslucentEmissive(BRAND));
+            int rgb = Theme.rgb();
             for (Part p : parts) {
                 float k = (p.age + td) / p.max;
                 float fade = k < 0.15f ? k / 0.15f : 1f - (k - 0.15f) / 0.85f;
@@ -133,11 +140,11 @@ public final class Fx {
                 m.multiply(ctx.camera().getRotation());
                 m.multiply(RotationAxis.POSITIVE_Z.rotation(p.rot));
                 MatrixStack.Entry e = m.peek();
-                float hw = sz * 0.5f, hh = sz;
-                vtx(vc, e.getPositionMatrix(), e.getNormalMatrix(), -hw, -hh, 0f, 1f, 1f, a, FULL, 0f, 1f, 0f);
-                vtx(vc, e.getPositionMatrix(), e.getNormalMatrix(), -hw, hh, 0f, 1f, 0f, a, FULL, 0f, 1f, 0f);
-                vtx(vc, e.getPositionMatrix(), e.getNormalMatrix(), hw, hh, 0f, 0f, 0f, a, FULL, 0f, 1f, 0f);
-                vtx(vc, e.getPositionMatrix(), e.getNormalMatrix(), hw, -hh, 0f, 0f, 1f, a, FULL, 0f, 1f, 0f);
+                float hw = sz * 0.47f, hh = sz;
+                vtxc(vc, e.getPositionMatrix(), e.getNormalMatrix(), -hw, -hh, 0f, 1f, 1f, rgb, a, FULL, 0f, 1f, 0f);
+                vtxc(vc, e.getPositionMatrix(), e.getNormalMatrix(), -hw, hh, 0f, 1f, 0f, rgb, a, FULL, 0f, 1f, 0f);
+                vtxc(vc, e.getPositionMatrix(), e.getNormalMatrix(), hw, hh, 0f, 0f, 0f, rgb, a, FULL, 0f, 1f, 0f);
+                vtxc(vc, e.getPositionMatrix(), e.getNormalMatrix(), hw, -hh, 0f, 0f, 1f, rgb, a, FULL, 0f, 1f, 0f);
                 m.pop();
             }
         }

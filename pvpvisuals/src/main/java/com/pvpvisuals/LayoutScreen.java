@@ -59,7 +59,7 @@ public class LayoutScreen extends Screen {
             if (r == null) continue;
             any = true;
             Hud.draw(b, g, mc, p, c, r[0], r[1], true);
-            Hud.border(g, r[0] - 1, r[1] - 1, r[2] + 2, r[3] + 2, b == drag ? 0xFFFFD23F : 0xCC8AB4FF);
+            Hud.border(g, r[0] - 1, r[1] - 1, r[2] + 2, r[3] + 2, b == drag ? 0xFFFFD23F : Theme.argb(0xDD));
             g.drawText(textRenderer, b.title, r[0], r[1] - 10, b == drag ? 0xFFFFD23F : 0xFFCFE0FF, true);
         }
         m.pop();
