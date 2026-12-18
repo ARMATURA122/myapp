@@ -46,6 +46,8 @@ public class PvpConfig {
     public boolean brandBack = true;
     public int brandWho = 0;
     public int brandPulse = 5;
+    public boolean chinaHat = true;
+    public int hatSize = 100;
     public int brandSize = 100;
     public boolean aura = false;
     public int auraStyle = 0;
@@ -165,6 +167,7 @@ public class PvpConfig {
         brandWho = cl(brandWho, 0, BRAND_WHO.length - 1);
         brandPulse = cl(brandPulse, 1, 10);
         brandSize = cl(brandSize, 50, 150);
+        hatSize = cl(hatSize, 50, 150);
         equipSpeed = cl(equipSpeed, 50, 200);
         ringSpeed = cl(ringSpeed, 1, 10);
         themeRGB &= 0xFFFFFF;

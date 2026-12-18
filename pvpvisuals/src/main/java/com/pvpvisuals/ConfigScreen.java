@@ -264,6 +264,8 @@ public class ConfigScreen extends Screen {
                 toggle("Круг у цели", () -> c.targetRing, v -> c.targetRing = v);
                 toggle("Круг при прыжке", () -> c.jumpCircle, v -> c.jumpCircle = v);
                 slider("Скорость круга", 1, 10, () -> c.ringSpeed, v -> c.ringSpeed = v);
+                toggle("Китайская шляпа", () -> c.chinaHat, v -> c.chinaHat = v);
+                slider("Размер шляпы %", 50, 150, () -> c.hatSize, v -> c.hatSize = v);
             }
             case 5 -> {
                 String[] names = new String[PvpConfig.THEME_NAMES.length + 1];

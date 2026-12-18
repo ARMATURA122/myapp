@@ -328,7 +328,7 @@ public final class Fx {
                         m.translate(0, -0.35 + drop, 0);
                         m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(f.yaw));
                         m.multiply(RotationAxis.POSITIVE_Z.rotation(f.tilt + shake));
-                        tipDown(m, 0, 2.6f / 16f);
+                        tipDown(m, 0, 1.5f / 16f);
                         model(m, vcp, 0, a, light);
                     }
                     break;

@@ -41,6 +41,7 @@ public class PvpVisualsClient implements ClientModInitializer {
         LivingEntityFeatureRendererRegistrationCallback.EVENT.register((entityType, entityRenderer, registrationHelper, context) -> {
             if (entityRenderer instanceof PlayerEntityRenderer renderer) {
                 registrationHelper.register(new BrandFeatureRenderer(renderer));
+                registrationHelper.register(new ChinaHatFeatureRenderer(renderer));
             }
         });
 
