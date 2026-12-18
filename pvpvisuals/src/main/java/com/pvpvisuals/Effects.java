@@ -39,11 +39,15 @@ public final class Effects {
         ClientWorld w = MinecraftClient.getInstance().world;
         if (w == null) return;
         PvpConfig c = PvpConfig.INSTANCE;
-        ParticleEffect fx = hitEffect(c.hitStyle);
         Random r = w.getRandom();
         double x = e.getX();
         double y = e.getY() + e.getHeight() * 0.6;
         double z = e.getZ();
+        if (c.hitStyle == 5) {
+            Fx.brandBurst(x, y, z, c.hitCount);
+            return;
+        }
+        ParticleEffect fx = hitEffect(c.hitStyle);
         for (int i = 0; i < c.hitCount; i++) {
             w.addParticle(fx,
                     x + (r.nextDouble() - 0.5) * 0.5, y + (r.nextDouble() - 0.5) * 0.5, z + (r.nextDouble() - 0.5) * 0.5,
@@ -55,6 +59,7 @@ public final class Effects {
         ClientWorld w = MinecraftClient.getInstance().world;
         if (w == null) return;
         Random r = w.getRandom();
+        Fx.brandBurst(e.getX(), e.getY() + e.getHeight() * 0.5, e.getZ(), 18);
         for (int i = 0; i < 30; i++) {
             w.addParticle(ParticleTypes.TOTEM_OF_UNDYING,
                     e.getX() + (r.nextDouble() - 0.5) * 0.6, e.getY() + r.nextDouble() * e.getHeight(),

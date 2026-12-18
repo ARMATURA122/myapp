@@ -1,5 +1,6 @@
 package com.pvpvisuals;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
@@ -8,19 +9,38 @@ import net.minecraft.client.network.PlayerListEntry;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.item.SpawnEggItem;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.MathHelper;
 
 import java.util.ArrayList;
 import java.util.List;
 
-/** Отрисовка HUD: цель, броня, статистика, урон, экранные эффекты. */
+/** Отрисовка HUD: блоки (цель, броня, статистика, инфо), урон, экранные эффекты. */
 public final class Hud {
+    public enum Block {
+        TARGET("Цель"), ARMOR("Прочность брони"), STATS("Статистика"), INFO("Инфо");
+
+        public final String title;
+
+        Block(String title) {
+            this.title = title;
+        }
+    }
+
     private Hud() {
     }
 
-    private static int hpColor(float ratio) {
+    public static int hpColor(float ratio) {
         return 0xFF000000 | MathHelper.hsvToRgb(MathHelper.clamp(ratio, 0f, 1f) * 0.33f, 0.85f, 1f);
+    }
+
+    public static void border(DrawContext g, int x, int y, int w, int h, int col) {
+        g.fill(x, y, x + w, y + 1, col);
+        g.fill(x, y + h - 1, x + w, y + h, col);
+        g.fill(x, y, x + 1, y + h, col);
+        g.fill(x + w - 1, y, x + w, y + h, col);
     }
 
     public static void render(DrawContext g, float tickDelta) {
@@ -39,42 +59,113 @@ public final class Hud {
         MatrixStack m = g.getMatrices();
         m.push();
         m.scale(s, s, 1f);
-        if (c.targetHud && State.targetVisible()) drawTarget(g, mc, c, vw, vh);
-        if (c.armorHud) drawArmor(g, mc, p, c, vw, vh);
-        if (c.statsHud) drawStats(g, mc, p, c, vw, vh);
+        for (Block b : Block.values()) {
+            if (!c.enabled(b)) continue;
+            if (b == Block.TARGET && !State.targetVisible()) continue;
+            int[] r = rect(b, mc, p, c, vw, vh, false);
+            if (r == null) continue;
+            draw(b, g, mc, p, c, r[0], r[1], false);
+        }
         m.pop();
 
         if (c.damageNumbers) drawPopups(g, mc, sw, sh);
     }
 
+    // ---------- геометрия блоков ----------
+    /** {x, y, w, h} в «виртуальных» координатах (после масштаба HUD) или null, если блок скрыт. */
+    public static int[] rect(Block b, MinecraftClient mc, ClientPlayerEntity p, PvpConfig c, int vw, int vh, boolean preview) {
+        int[] sz = size(b, mc, p, c, preview);
+        if (sz == null) return null;
+        int x = (int) ((vw - sz[0]) * c.px(b) / 100f);
+        int y = (int) ((vh - sz[1]) * c.py(b) / 100f);
+        return new int[]{x, y, sz[0], sz[1]};
+    }
+
+    public static int[] size(Block b, MinecraftClient mc, ClientPlayerEntity p, PvpConfig c, boolean preview) {
+        switch (b) {
+            case TARGET:
+                return new int[]{160, 52};
+            case ARMOR: {
+                List<ItemStack> rows = armorRows(p, c);
+                if (rows.isEmpty()) return preview ? new int[]{96, 22} : null;
+                return new int[]{96, rows.size() * 18 + 4};
+            }
+            case STATS: {
+                List<String> lines = statLines(mc, p, c);
+                if (lines.isEmpty()) return preview ? new int[]{90, 17} : null;
+                int tw = 0;
+                for (String l : lines) tw = Math.max(tw, mc.textRenderer.getWidth(l));
+                return new int[]{tw + 10, lines.size() * 11 + 6};
+            }
+            default: {
+                int tw = 0;
+                for (String l : infoLines(p)) tw = Math.max(tw, mc.textRenderer.getWidth(l));
+                return new int[]{tw + 10, 3 * 11 + 6};
+            }
+        }
+    }
+
+    public static void draw(Block b, DrawContext g, MinecraftClient mc, ClientPlayerEntity p, PvpConfig c, int x, int y, boolean preview) {
+        switch (b) {
+            case TARGET: {
+                LivingEntity t = State.target != null ? State.target : (preview ? p : null);
+                if (t != null) drawTarget(g, mc, t, x, y);
+                break;
+            }
+            case ARMOR:
+                drawArmor(g, mc, p, c, x, y);
+                break;
+            case STATS:
+                drawStats(g, mc, p, c, x, y);
+                break;
+            default:
+                drawInfo(g, mc, p, x, y);
+                break;
+        }
+    }
+
     // ---------- цель ----------
-    private static void drawTarget(DrawContext g, MinecraftClient mc, PvpConfig c, int vw, int vh) {
-        LivingEntity t = State.target;
-        if (t == null) return;
-        int w = 150;
-        int h = 44;
-        int x = (int) ((vw - w) * c.targetX / 100f);
-        int y = (int) ((vh - h) * c.targetY / 100f);
+    private static void drawTarget(DrawContext g, MinecraftClient mc, LivingEntity t, int x, int y) {
+        int w = 160;
+        int h = 52;
         float max = Math.max(t.getMaxHealth(), 1f);
         float hp = Math.max(t.getHealth(), 0f);
         float ratio = hp / max;
         int col = hpColor(ratio);
 
-        g.fill(x, y, x + w, y + h, 0xAA101216);
+        g.fill(x, y, x + w, y + h, 0xC00E1015);
         g.fill(x, y, x + w, y + 2, col);
+        border(g, x, y, w, h, 0x55FFFFFF);
 
+        RenderSystem.enableBlend();
+        g.setShaderColor(1f, 1f, 1f, 0.22f);
+        g.drawTexture(Fx.BRAND, x + w - 17, y + 6, 12, 24, 0f, 0f, 64, 128, 64, 128);
+        g.setShaderColor(1f, 1f, 1f, 1f);
+
+        // иконка врага в рамке
+        g.fill(x + 5, y + 6, x + 45, y + 46, col);
+        g.fill(x + 7, y + 8, x + 43, y + 44, 0xFF14171D);
         if (t instanceof AbstractClientPlayerEntity ap) {
             Identifier tex = ap.getSkinTexture();
-            g.drawTexture(tex, x + 6, y + 6, 32, 32, 8f, 8f, 8, 8, 64, 64);
-            g.drawTexture(tex, x + 6, y + 6, 32, 32, 40f, 8f, 8, 8, 64, 64);
+            g.drawTexture(tex, x + 9, y + 10, 32, 32, 8f, 8f, 8, 8, 64, 64);
+            g.drawTexture(tex, x + 9, y + 10, 32, 32, 40f, 8f, 8, 8, 64, 64);
         } else {
-            g.fill(x + 6, y + 6, x + 38, y + 38, 0xFF2B313B);
-            String ch = t.getName().getString();
-            g.drawText(mc.textRenderer, ch.isEmpty() ? "?" : ch.substring(0, 1).toUpperCase(), x + 19, y + 18, 0xFFFFFFFF, true);
+            SpawnEggItem egg = SpawnEggItem.forEntity(t.getType());
+            if (egg != null) {
+                MatrixStack m = g.getMatrices();
+                m.push();
+                m.translate(x + 9, y + 10, 0);
+                m.scale(2f, 2f, 1f);
+                g.drawItem(new ItemStack(egg), 0, 0);
+                m.pop();
+            } else {
+                String ch = t.getName().getString();
+                g.drawText(mc.textRenderer, ch.isEmpty() ? "?" : ch.substring(0, 1).toUpperCase(), x + 23, y + 21, 0xFFFFFFFF, true);
+            }
         }
 
-        g.drawText(mc.textRenderer, t.getName().getString(), x + 44, y + 6, 0xFFFFFFFF, true);
-        int bx = x + 44;
+        g.drawText(mc.textRenderer, mc.textRenderer.trimToWidth(t.getName().getString(), 100), x + 52, y + 7, 0xFFFFFFFF, true);
+        int bx = x + 52;
         int by = y + 19;
         int bw = 100;
         g.fill(bx, by, bx + bw, by + 8, 0xFF1A1D23);
@@ -83,13 +174,19 @@ public final class Hud {
         if (abs > 0) {
             g.fill(bx, by + 9, bx + (int) (bw * MathHelper.clamp(abs / max, 0f, 1f)), by + 11, 0xFFFFD23F);
         }
-        g.drawText(mc.textRenderer, String.format("%.1f / %.0f", hp, max), x + 44, y + 31, 0xFFE8E8E8, true);
-        String armor = "Броня " + t.getArmor();
-        g.drawText(mc.textRenderer, armor, x + w - 6 - mc.textRenderer.getWidth(armor), y + 31, 0xFF9FB3C8, true);
+        g.drawText(mc.textRenderer, String.format("%.1f / %.0f", hp, max), bx, y + 31, 0xFFE8E8E8, true);
+
+        MatrixStack m = g.getMatrices();
+        m.push();
+        m.translate(bx, y + 41, 0);
+        m.scale(0.5f, 0.5f, 1f);
+        g.drawItem(new ItemStack(Items.IRON_CHESTPLATE), 0, 0);
+        m.pop();
+        g.drawText(mc.textRenderer, "Броня: " + t.getArmor(), bx + 11, y + 41, 0xFF9FB3C8, true);
     }
 
     // ---------- броня ----------
-    private static void drawArmor(DrawContext g, MinecraftClient mc, ClientPlayerEntity p, PvpConfig c, int vw, int vh) {
+    private static List<ItemStack> armorRows(ClientPlayerEntity p, PvpConfig c) {
         List<ItemStack> rows = new ArrayList<>();
         for (int i = 3; i >= 0; i--) {
             ItemStack st = p.getInventory().armor.get(i);
@@ -99,11 +196,18 @@ public final class Hud {
             if (!p.getOffHandStack().isEmpty()) rows.add(p.getOffHandStack());
             if (!p.getMainHandStack().isEmpty() && p.getMainHandStack().isDamageable()) rows.add(p.getMainHandStack());
         }
-        if (rows.isEmpty()) return;
+        return rows;
+    }
+
+    private static void drawArmor(DrawContext g, MinecraftClient mc, ClientPlayerEntity p, PvpConfig c, int x, int y) {
+        List<ItemStack> rows = armorRows(p, c);
+        if (rows.isEmpty()) {
+            g.fill(x, y, x + 96, y + 22, 0x77000000);
+            g.drawText(mc.textRenderer, "Броня: пусто", x + 5, y + 7, 0xFF9FB3C8, true);
+            return;
+        }
         int w = 96;
         int h = rows.size() * 18 + 4;
-        int x = (int) ((vw - w) * c.armorX / 100f);
-        int y = (int) ((vh - h) * c.armorY / 100f);
         g.fill(x, y, x + w, y + h, 0x77000000);
         int ry = y + 2;
         for (ItemStack st : rows) {
@@ -126,7 +230,7 @@ public final class Hud {
     }
 
     // ---------- статистика ----------
-    private static void drawStats(DrawContext g, MinecraftClient mc, ClientPlayerEntity p, PvpConfig c, int vw, int vh) {
+    private static List<String> statLines(MinecraftClient mc, ClientPlayerEntity p, PvpConfig c) {
         List<String> lines = new ArrayList<>();
         if (c.showCps) lines.add("CPS: " + State.clicks.size());
         if (c.showCombo) lines.add("Комбо: " + State.combo);
@@ -136,17 +240,45 @@ public final class Hud {
             PlayerListEntry e = mc.getNetworkHandler().getPlayerListEntry(p.getUuid());
             if (e != null) lines.add("Пинг: " + e.getLatency() + " мс");
         }
-        if (lines.isEmpty()) return;
+        return lines;
+    }
+
+    private static void drawStats(DrawContext g, MinecraftClient mc, ClientPlayerEntity p, PvpConfig c, int x, int y) {
+        List<String> lines = statLines(mc, p, c);
+        if (lines.isEmpty()) {
+            g.fill(x, y, x + 90, y + 17, 0x77000000);
+            g.drawText(mc.textRenderer, "Статистика", x + 5, y + 4, 0xFF9FB3C8, true);
+            return;
+        }
         int tw = 0;
         for (String l : lines) tw = Math.max(tw, mc.textRenderer.getWidth(l));
-        int w = tw + 10;
-        int h = lines.size() * 11 + 6;
-        int x = (int) ((vw - w) * c.statsX / 100f);
-        int y = (int) ((vh - h) * c.statsY / 100f);
-        g.fill(x, y, x + w, y + h, 0x77000000);
+        g.fill(x, y, x + tw + 10, y + lines.size() * 11 + 6, 0x77000000);
         int ly = y + 4;
         for (String l : lines) {
             g.drawText(mc.textRenderer, l, x + 5, ly, 0xFFFFFFFF, true);
+            ly += 11;
+        }
+    }
+
+    // ---------- инфо (моя броня, HP, еда) ----------
+    private static List<String> infoLines(ClientPlayerEntity p) {
+        List<String> l = new ArrayList<>();
+        l.add("Броня: " + p.getArmor());
+        float abs = p.getAbsorptionAmount();
+        l.add("HP: " + String.format("%.1f", p.getHealth()) + (abs > 0 ? " +" + String.format("%.0f", abs) : ""));
+        l.add("Еда: " + p.getHungerManager().getFoodLevel());
+        return l;
+    }
+
+    private static void drawInfo(DrawContext g, MinecraftClient mc, ClientPlayerEntity p, int x, int y) {
+        List<String> lines = infoLines(p);
+        int tw = 0;
+        for (String l : lines) tw = Math.max(tw, mc.textRenderer.getWidth(l));
+        g.fill(x, y, x + tw + 10, y + lines.size() * 11 + 6, 0x77000000);
+        int[] cols = {0xFF9FB3C8, hpColor(p.getHealth() / Math.max(p.getMaxHealth(), 1f)), 0xFFE0A050};
+        int ly = y + 4;
+        for (int i = 0; i < lines.size(); i++) {
+            g.drawText(mc.textRenderer, lines.get(i), x + 5, ly, cols[i], true);
             ly += 11;
         }
     }

@@ -86,6 +86,7 @@ public final class State {
         if (p == null || w == null) {
             target = null;
             popups.clear();
+            Fx.clear();
             return;
         }
         PvpConfig c = PvpConfig.INSTANCE;
@@ -115,7 +116,10 @@ public final class State {
             hpLast = hp;
             if (!target.isAlive() && !deathHandled) {
                 deathHandled = true;
-                if (c.killEffect && tick - lastHitTick <= 40) Effects.killBurst(target);
+                if (c.killEffect && tick - lastHitTick <= 40) {
+                    Effects.killBurst(target);
+                    if (c.killSword) Fx.spawnSword(target, p.getX(), p.getZ());
+                }
             }
             if (!targetVisible()) target = null;
         }
@@ -131,5 +135,6 @@ public final class State {
         if (combo > 0 && tick - lastHitTick > 60) combo = 0;
 
         Effects.tick(mc);
+        Fx.tick();
     }
 }

@@ -3,7 +3,7 @@
   "id": "pvpvisuals",
   "version": "${version}",
   "name": "PvP Visuals",
-  "description": "PvP HUD and visual effects: target HP, armor durability, hit particles, berserk aura, CPS/combo/reach.",
+  "description": "PvP HUD and visuals: draggable HUD, Brand of Sacrifice on the back, Dragonslayer kill effect, windowed settings with GIF background.",
   "authors": ["ARMATURA122"],
   "license": "MIT",
   "environment": "client",
