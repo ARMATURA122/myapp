@@ -43,8 +43,9 @@ public final class Effects {
         double x = e.getX();
         double y = e.getY() + e.getHeight() * 0.6;
         double z = e.getZ();
-        if (c.hitStyle == 5) {
-            Fx.brandBurst(x, y, z, c.hitCount);
+        if (c.hitBubble) Fx.bubble(x, y, z);
+        if (c.hitStyle >= 5) {
+            Fx.shapeBurst(c.hitStyle - 5, x, y, z, c.hitCount, c.hitSize / 100f);
             return;
         }
         ParticleEffect fx = hitEffect(c.hitStyle);

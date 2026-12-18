@@ -14,7 +14,7 @@ import java.util.function.IntSupplier;
 
 /** Плавающее окно настроек (стиль Windows) с гифкой на фоне и цветом темы. */
 public class ConfigScreen extends Screen {
-    private static final int W = 368, H = 150, TITLE = 16, BODY = H - TITLE;
+    private static final int W = 368, H = 172, TITLE = 16, BODY = H - TITLE;
     private static final int FRAMES = 25, BG_W = 440, BG_H = 181;
     private static final Identifier[] BG = new Identifier[FRAMES];
 
@@ -235,6 +235,8 @@ public class ConfigScreen extends Screen {
                 toggle("Частицы удара", () -> c.hitParticles, v -> c.hitParticles = v);
                 cycle("Стиль", PvpConfig.HIT_STYLES, () -> c.hitStyle, v -> c.hitStyle = v);
                 slider("Кол-во частиц", 1, 40, () -> c.hitCount, v -> c.hitCount = v);
+                slider("Размер частиц %", 50, 200, () -> c.hitSize, v -> c.hitSize = v);
+                toggle("Пузырь при ударе", () -> c.hitBubble, v -> c.hitBubble = v);
                 toggle("Эффект убийства", () -> c.killEffect, v -> c.killEffect = v);
                 toggle("Добивание мечом", () -> c.killSword, v -> c.killSword = v);
                 toggle("Вспышка при уроне", () -> c.hurtFlash, v -> c.hurtFlash = v);
@@ -330,8 +332,11 @@ public class ConfigScreen extends Screen {
         if (!collapsed) {
             int f = (int) ((System.currentTimeMillis() / 60) % FRAMES);
             if (cfg.tintGif) g.setShaderColor(Theme.r(), Theme.g(), Theme.b(), 1f);
-            int vh = Math.round(BG_W * (float) BODY / W);
-            g.drawTexture(BG[f], wx, wy + TITLE, W, BODY, 0f, (BG_H - vh) / 2f, BG_W, vh, BG_W, BG_H);
+            float want = (float) W / BODY, have = BG_W / (float) BG_H;
+            int rw = BG_W, rh = BG_H;
+            if (want >= have) rh = Math.round(BG_W / want);
+            else rw = Math.round(BG_H * want);
+            g.drawTexture(BG[f], wx, wy + TITLE, W, BODY, (BG_W - rw) / 2f, (BG_H - rh) / 2f, rw, rh, BG_W, BG_H);
             g.setShaderColor(1f, 1f, 1f, 1f);
             g.fill(wx, wy + TITLE, wx + W, wy + H, 0x44000000);
         }

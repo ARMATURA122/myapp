@@ -10,7 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 public class PvpConfig {
-    public static final String[] HIT_STYLES = {"Крит", "Кровь", "Искры", "Огонь", "Магия", "Метка жертвы"};
+    public static final String[] HIT_STYLES = {"Крит", "Кровь", "Искры", "Огонь", "Магия", "Метка жертвы", "Звёзды", "Сердца", "Снежинки", "Свечение", "Светлячки"};
     public static final String[] AURA_STYLES = {"Пыль", "Огонь", "Души", "Дым"};
     public static final String[] COLORS = {"Красный", "Оранжевый", "Фиолетовый", "Голубой", "Зелёный", "Розовый"};
     public static final int[] COLOR_RGB = {0xE01818, 0xFF8A1E, 0xA23BFF, 0x22D3EE, 0x34D058, 0xFF5FA8};
@@ -36,6 +36,8 @@ public class PvpConfig {
     public boolean hitParticles = true;
     public int hitStyle = 5;
     public int hitCount = 12;
+    public int hitSize = 100;
+    public boolean hitBubble = true;
     public boolean killEffect = true;
     public boolean killSword = true;
     public boolean hurtFlash = true;
@@ -163,6 +165,7 @@ public class PvpConfig {
         infoX = cl(infoX, 0, 100); infoY = cl(infoY, 0, 100);
         hitStyle = cl(hitStyle, 0, HIT_STYLES.length - 1);
         hitCount = cl(hitCount, 1, 40);
+        hitSize = cl(hitSize, 50, 200);
         lowHpThreshold = cl(lowHpThreshold, 1, 20);
         brandWho = cl(brandWho, 0, BRAND_WHO.length - 1);
         brandPulse = cl(brandPulse, 1, 10);

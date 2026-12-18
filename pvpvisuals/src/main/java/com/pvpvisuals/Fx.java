@@ -12,6 +12,7 @@ import net.minecraft.client.render.WorldRenderer;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.particle.DustParticleEffect;
 import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.util.Identifier;
@@ -21,6 +22,7 @@ import net.minecraft.util.math.RotationAxis;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
+import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -31,6 +33,16 @@ public final class Fx {
     public static final Identifier BRAND = new Identifier("pvpvisuals", "textures/brand.png");
     public static final Identifier BRAND_GLOW = new Identifier("pvpvisuals", "textures/brand_glow.png");
     private static final Identifier RING = new Identifier("pvpvisuals", "textures/ring.png");
+    public static final Identifier WHITE = new Identifier("pvpvisuals", "textures/white.png");
+
+    private static Identifier fxTex(String n) {
+        return new Identifier("pvpvisuals", "textures/fx/" + n + ".png");
+    }
+
+    // формы частиц: 0 метка, 1 звезда, 2 сердце, 3 снежинка, 4 свечение, 5 светлячок, 6 пузырь
+    private static final Identifier[] SHAPE_TEX = {BRAND, fxTex("star"), fxTex("heart"), fxTex("snowflake"),
+            fxTex("bloom"), fxTex("firefly"), fxTex("bubble")};
+    private static final float[] SHAPE_GRAV = {0.004f, -0.012f, -0.012f, -0.006f, 0f, 0.002f, 0f};
     public static final int FULL = 15728880;
     private static final Random RND = new Random();
 
@@ -48,7 +60,8 @@ public final class Fx {
 
     private static final class Part {
         double x, y, z, px, py, pz, vx, vy, vz;
-        float size, rot, spin;
+        float size, rot, spin, grav;
+        int shape;
         int age, max;
     }
 
@@ -62,7 +75,8 @@ public final class Fx {
     private static final class Fin {
         int k;
         double x, y, z;
-        float h, yaw, tilt;
+        float h, yaw, tilt, dir;
+        double ax, az;
         long born;
     }
 
@@ -86,20 +100,39 @@ public final class Fx {
 
     // ---------- создание эффектов ----------
     public static void brandBurst(double x, double y, double z, int n) {
+        shapeBurst(0, x, y, z, n, 1f);
+    }
+
+    public static void shapeBurst(int shape, double x, double y, double z, int n, float scale) {
         for (int i = 0; i < n && parts.size() < 400; i++) {
             Part p = new Part();
+            p.shape = shape;
+            p.grav = SHAPE_GRAV[shape];
             p.x = p.px = x + (RND.nextDouble() - 0.5) * 0.4;
             p.y = p.py = y + (RND.nextDouble() - 0.5) * 0.4;
             p.z = p.pz = z + (RND.nextDouble() - 0.5) * 0.4;
             p.vx = (RND.nextDouble() - 0.5) * 0.28;
             p.vy = 0.02 + RND.nextDouble() * 0.13;
             p.vz = (RND.nextDouble() - 0.5) * 0.28;
-            p.size = 0.10f + RND.nextFloat() * 0.10f;
+            p.size = (shape == 0 ? 0.10f + RND.nextFloat() * 0.10f : 0.07f + RND.nextFloat() * 0.08f) * scale;
             p.rot = (RND.nextFloat() - 0.5f) * 0.8f;
             p.spin = (RND.nextFloat() - 0.5f) * 0.16f;
             p.max = 16 + RND.nextInt(10);
             parts.add(p);
         }
+    }
+
+    /** Светящийся пузырь в точке удара. */
+    public static void bubble(double x, double y, double z) {
+        if (parts.size() >= 400) return;
+        Part p = new Part();
+        p.shape = 6;
+        p.x = p.px = x;
+        p.y = p.py = y;
+        p.z = p.pz = z;
+        p.size = 0.35f;
+        p.max = 10;
+        parts.add(p);
     }
 
     public static void addRing(double x, double y, double z, float r0, float r1, int max) {
@@ -129,6 +162,9 @@ public final class Fx {
         f.h = v.getHeight();
         f.yaw = (float) Math.toDegrees(Math.atan2(att.getX() - f.x, att.getZ() - f.z)) + 35f;
         f.tilt = 0.14f * (RND.nextBoolean() ? 1f : -1f);
+        f.ax = att.getX();
+        f.az = att.getZ();
+        f.dir = (float) Math.toDegrees(Math.atan2(f.x - att.getX(), f.z - att.getZ()));
         f.born = State.tick;
         fins.add(f);
         if (fins.size() > 6) fins.remove(0);
@@ -137,6 +173,8 @@ public final class Fx {
             case GUTS:
                 brandBurst(f.x, cy, f.z, 14);
                 addRing(f.x, f.y + 0.05, f.z, 0.3f, 2.6f, 14);
+                spray(new DustParticleEffect(new Vector3f(0.75f, 0.02f, 0.06f), 1.5f), f.x, f.y + f.h * 0.55, f.z, 40, 1.4, 0.15);
+                spray(ParticleTypes.CRIT, f.x, f.y + f.h * 0.55, f.z, 18, 1.6, 0.1);
                 break;
             case ARTHAS:
                 spray(ParticleTypes.SNOWFLAKE, f.x, cy, f.z, 26, 1.4, 0.2);
@@ -180,7 +218,7 @@ public final class Fx {
             Part q = parts.get(i);
             q.px = q.x; q.py = q.y; q.pz = q.z;
             q.x += q.vx; q.y += q.vy; q.z += q.vz;
-            q.vx *= 0.88; q.vz *= 0.88; q.vy = q.vy * 0.9 + 0.004;
+            q.vx *= 0.88; q.vz *= 0.88; q.vy = q.vy * 0.9 + q.grav;
             q.rot += q.spin;
             if (++q.age >= q.max) parts.remove(i);
         }
@@ -220,29 +258,42 @@ public final class Fx {
 
     private static void renderParts(WorldRenderContext ctx, VertexConsumerProvider vcp, MatrixStack m, Vec3d cam, float td) {
         if (parts.isEmpty()) return;
-        VertexConsumer vc = vcp.getBuffer(RenderLayer.getEntityTranslucentEmissive(BRAND));
         int rgb = Theme.rgb();
-        for (Part p : parts) {
-            float k = (p.age + td) / p.max;
-            float fade = k < 0.15f ? k / 0.15f : 1f - (k - 0.15f) / 0.85f;
-            int a = (int) (255 * MathHelper.clamp(fade, 0f, 1f));
-            if (a < 6) continue;
-            float sz = p.size * (0.6f + 0.8f * Math.min(1f, k * 4f));
-            double ix = MathHelper.lerp(td, p.px, p.x);
-            double iy = MathHelper.lerp(td, p.py, p.y);
-            double iz = MathHelper.lerp(td, p.pz, p.z);
-            m.push();
-            m.translate(ix - cam.x, iy - cam.y, iz - cam.z);
-            m.multiply(ctx.camera().getRotation());
-            m.multiply(RotationAxis.POSITIVE_Z.rotation(p.rot));
-            MatrixStack.Entry e = m.peek();
-            float hw = sz * 0.47f, hh = sz;
-            vtxc(vc, e.getPositionMatrix(), e.getNormalMatrix(), -hw, -hh, 0f, 1f, 1f, rgb, a, FULL, 0f, 1f, 0f);
-            vtxc(vc, e.getPositionMatrix(), e.getNormalMatrix(), -hw, hh, 0f, 1f, 0f, rgb, a, FULL, 0f, 1f, 0f);
-            vtxc(vc, e.getPositionMatrix(), e.getNormalMatrix(), hw, hh, 0f, 0f, 0f, rgb, a, FULL, 0f, 1f, 0f);
-            vtxc(vc, e.getPositionMatrix(), e.getNormalMatrix(), hw, -hh, 0f, 0f, 1f, rgb, a, FULL, 0f, 1f, 0f);
-            m.pop();
+        for (int sh = 0; sh < SHAPE_TEX.length; sh++) {
+            VertexConsumer vc = null;
+            for (Part p : parts) {
+                if (p.shape != sh) continue;
+                float k = (p.age + td) / p.max;
+                float fade = sh == 6 ? (1f - k) * 0.8f : (k < 0.15f ? k / 0.15f : 1f - (k - 0.15f) / 0.85f);
+                int a = (int) (255 * MathHelper.clamp(fade, 0f, 1f));
+                if (a < 6) continue;
+                if (vc == null) vc = vcp.getBuffer(RenderLayer.getEntityTranslucentEmissive(SHAPE_TEX[sh]));
+                float sz = sh == 6 ? p.size * (0.4f + 1.6f * k) : p.size * (0.6f + 0.8f * Math.min(1f, k * 4f));
+                double ix = MathHelper.lerp(td, p.px, p.x);
+                double iy = MathHelper.lerp(td, p.py, p.y);
+                double iz = MathHelper.lerp(td, p.pz, p.z);
+                m.push();
+                m.translate(ix - cam.x, iy - cam.y, iz - cam.z);
+                m.multiply(ctx.camera().getRotation());
+                m.multiply(RotationAxis.POSITIVE_Z.rotation(p.rot));
+                MatrixStack.Entry e = m.peek();
+                float hw = sh == 0 ? sz * 0.47f : sz, hh = sz;
+                vtxc(vc, e.getPositionMatrix(), e.getNormalMatrix(), -hw, -hh, 0f, 1f, 1f, rgb, a, FULL, 0f, 1f, 0f);
+                vtxc(vc, e.getPositionMatrix(), e.getNormalMatrix(), -hw, hh, 0f, 1f, 0f, rgb, a, FULL, 0f, 1f, 0f);
+                vtxc(vc, e.getPositionMatrix(), e.getNormalMatrix(), hw, hh, 0f, 0f, 0f, rgb, a, FULL, 0f, 1f, 0f);
+                vtxc(vc, e.getPositionMatrix(), e.getNormalMatrix(), hw, -hh, 0f, 0f, 1f, rgb, a, FULL, 0f, 1f, 0f);
+                m.pop();
+            }
         }
+    }
+
+    private static void quadXY(MatrixStack.Entry e, VertexConsumer vc, float hw, float hh, int rgb, int a) {
+        Matrix4f mat = e.getPositionMatrix();
+        Matrix3f nm = e.getNormalMatrix();
+        vtxc(vc, mat, nm, -hw, -hh, 0f, 0f, 0f, rgb, a, FULL, 0f, 0f, 1f);
+        vtxc(vc, mat, nm, hw, -hh, 0f, 1f, 0f, rgb, a, FULL, 0f, 0f, 1f);
+        vtxc(vc, mat, nm, hw, hh, 0f, 1f, 1f, rgb, a, FULL, 0f, 0f, 1f);
+        vtxc(vc, mat, nm, -hw, hh, 0f, 0f, 1f, rgb, a, FULL, 0f, 0f, 1f);
     }
 
     private static void ringQuad(MatrixStack m, VertexConsumer vc, float r, float rot, int a) {
@@ -320,16 +371,57 @@ public final class Fx {
             m.push();
             m.translate(f.x - cam.x, f.y - cam.y, f.z - cam.z);
             switch (f.k) {
-                case 0: { // Гатс: меч падает сверху и пробивает
-                    int a = alphaFor(age, 38f, 14f);
-                    if (a > 0) {
-                        float drop = age < 5f ? (float) Math.pow(1f - age / 5f, 2) * 4.0f : 0f;
-                        float shake = (age > 5f && age < 18f) ? (float) Math.sin((age - 5f) * 2.2f) * (1f - (age - 5f) / 13f) * 0.06f : 0f;
-                        m.translate(0, -0.35 + drop, 0);
-                        m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(f.yaw));
-                        m.multiply(RotationAxis.POSITIVE_Z.rotation(f.tilt + shake));
-                        tipDown(m, 0, 1.5f / 16f);
+                case 0: { // Гатс: широкий горизонтальный взмах — рассекает врага пополам
+                    float sw = MathHelper.clamp((age - 1f) / 4f, 0f, 1f);
+                    float ez = sw * sw * (3f - 2f * sw);
+                    float phi = MathHelper.lerp(ez, -95f, 95f);
+                    int a = alphaFor(age, 9f, 6f);
+                    float px = (float) (f.ax - f.x), pz = (float) (f.az - f.z), py = f.h * 0.55f;
+                    if (age >= 1f && age < 18f) { // дуга-след взмаха
+                        VertexConsumer tv = vcp.getBuffer(RenderLayer.getEntityTranslucentEmissive(WHITE));
+                        m.push();
+                        m.translate(px, py, pz);
+                        m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(f.dir));
+                        MatrixStack.Entry te = m.peek();
+                        float fadeT = MathHelper.clamp(1f - (age - 5f) / 12f, 0f, 1f);
+                        int seg = 14;
+                        float r0 = 1.2f, r1 = 4.4f;
+                        for (int i = 0; i < seg; i++) {
+                            float a0 = (float) Math.toRadians(MathHelper.lerp(i / (float) seg, -95f, phi));
+                            float a1 = (float) Math.toRadians(MathHelper.lerp((i + 1) / (float) seg, -95f, phi));
+                            int al = (int) (200 * fadeT * (i + 1) / seg);
+                            if (al < 4) continue;
+                            Matrix4f tm = te.getPositionMatrix();
+                            Matrix3f tn = te.getNormalMatrix();
+                            vtxc(tv, tm, tn, (float) Math.sin(a0) * r0, 0f, (float) Math.cos(a0) * r0, 0f, 0f, 0xFFFFFF, al / 4, FULL, 0f, 1f, 0f);
+                            vtxc(tv, tm, tn, (float) Math.sin(a0) * r1, 0f, (float) Math.cos(a0) * r1, 0f, 1f, 0xFFFFFF, al, FULL, 0f, 1f, 0f);
+                            vtxc(tv, tm, tn, (float) Math.sin(a1) * r1, 0f, (float) Math.cos(a1) * r1, 1f, 1f, 0xFFFFFF, al, FULL, 0f, 1f, 0f);
+                            vtxc(tv, tm, tn, (float) Math.sin(a1) * r0, 0f, (float) Math.cos(a1) * r0, 1f, 0f, 0xFFFFFF, al / 4, FULL, 0f, 1f, 0f);
+                        }
+                        m.pop();
+                    }
+                    if (a > 0 && age >= 0.5f) { // сам меч
+                        m.push();
+                        m.translate(px, py, pz);
+                        m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(f.dir + phi));
+                        m.translate(0, 0, 0.45f);
+                        m.multiply(RotationAxis.POSITIVE_X.rotationDegrees(90f));
+                        float u = 1.5f / 16f;
+                        m.scale(u, u, u);
                         model(m, vcp, 0, a, light);
+                        m.pop();
+                    }
+                    if (age > 2.5f && age < 14f) { // светящаяся линия разреза на уровне пояса
+                        float grow = Math.min(1f, (age - 2.5f) / 1.5f);
+                        float fa = MathHelper.clamp(1f - (age - 5f) / 9f, 0f, 1f);
+                        VertexConsumer lv = vcp.getBuffer(RenderLayer.getEntityTranslucentEmissive(WHITE));
+                        m.push();
+                        m.translate(0, py, 0);
+                        m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(f.dir));
+                        MatrixStack.Entry le = m.peek();
+                        quadXY(le, lv, 1.3f * grow, 0.20f, Theme.rgb(), (int) (110 * fa));
+                        quadXY(le, lv, 1.3f * grow, 0.04f, 0xFFFFFF, (int) (255 * fa));
+                        m.pop();
                     }
                     break;
                 }
