@@ -14,7 +14,7 @@ import java.util.function.IntSupplier;
 
 /** Плавающее окно настроек (стиль Windows) с гифкой на фоне и цветом темы. */
 public class ConfigScreen extends Screen {
-    private static final int W = 360, H = 150, TITLE = 16, BODY = H - TITLE;
+    private static final int W = 368, H = 150, TITLE = 16, BODY = H - TITLE;
     private static final int FRAMES = 25, BG_W = 440, BG_H = 181;
     private static final Identifier[] BG = new Identifier[FRAMES];
 
@@ -22,7 +22,7 @@ public class ConfigScreen extends Screen {
         for (int i = 0; i < FRAMES; i++) BG[i] = new Identifier("pvpvisuals", "textures/gui/bg/f" + i + ".png");
     }
 
-    private static final String[] PAGES = {"HUD", "Удар", "Метка", "Мечи", "Цвета", "Статы"};
+    private static final String[] PAGES = {"HUD", "Удар", "Метка", "Мечи", "Круги", "Цвета", "Статы"};
     private static int page = 0;
     private static boolean collapsed = false;
 
@@ -236,7 +236,7 @@ public class ConfigScreen extends Screen {
                 cycle("Стиль", PvpConfig.HIT_STYLES, () -> c.hitStyle, v -> c.hitStyle = v);
                 slider("Кол-во частиц", 1, 40, () -> c.hitCount, v -> c.hitCount = v);
                 toggle("Эффект убийства", () -> c.killEffect, v -> c.killEffect = v);
-                toggle("Меч Гатса", () -> c.killSword, v -> c.killSword = v);
+                toggle("Добивание мечом", () -> c.killSword, v -> c.killSword = v);
                 toggle("Вспышка при уроне", () -> c.hurtFlash, v -> c.hurtFlash = v);
                 toggle("Виньетка мало HP", () -> c.lowHpVignette, v -> c.lowHpVignette = v);
                 slider("Порог HP", 1, 20, () -> c.lowHpThreshold, v -> c.lowHpThreshold = v);
@@ -261,6 +261,11 @@ public class ConfigScreen extends Screen {
                 });
             }
             case 4 -> {
+                toggle("Круг у цели", () -> c.targetRing, v -> c.targetRing = v);
+                toggle("Круг при прыжке", () -> c.jumpCircle, v -> c.jumpCircle = v);
+                slider("Скорость круга", 1, 10, () -> c.ringSpeed, v -> c.ringSpeed = v);
+            }
+            case 5 -> {
                 String[] names = new String[PvpConfig.THEME_NAMES.length + 1];
                 System.arraycopy(PvpConfig.THEME_NAMES, 0, names, 0, PvpConfig.THEME_NAMES.length);
                 names[names.length - 1] = "Свой";
@@ -312,7 +317,7 @@ public class ConfigScreen extends Screen {
         return mx >= x && mx < x + w && my >= y && my < y + h;
     }
 
-    private static final int TAB_W = 55, TAB_GAP = 4;
+    private static final int TAB_W = 48, TAB_GAP = 4;
 
     @Override
     public void render(DrawContext g, int mx, int my, float delta) {
@@ -365,7 +370,7 @@ public class ConfigScreen extends Screen {
                 int x = wx + c.rx, y = wy + c.ry;
                 c.draw(g, textRenderer, x, y, in(mx, my, x, y, Ctl.CW, Ctl.CH));
             }
-            if (page == 4) {
+            if (page == 5) {
                 g.fill(wx + 184, wy + H - 26, wx + 352, wy + H - 8, Theme.argb(0xFF));
                 Hud.border(g, wx + 184, wy + H - 26, 168, 18, 0xFFFFFFFF);
             }

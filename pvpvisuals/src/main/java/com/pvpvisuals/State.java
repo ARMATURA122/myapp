@@ -118,7 +118,7 @@ public final class State {
                 deathHandled = true;
                 if (c.killEffect && tick - lastHitTick <= 40) {
                     Effects.killBurst(target);
-                    if (c.killSword) Fx.spawnSword(target, p.getX(), p.getZ());
+                    if (c.killSword) Fx.finisher(target, p);
                 }
             }
             if (!targetVisible()) target = null;

@@ -54,6 +54,9 @@ public class PvpConfig {
     public int auraDensity = 2;
 
     // Мечи и тема
+    public boolean targetRing = true;
+    public boolean jumpCircle = true;
+    public int ringSpeed = 5;
     public boolean equipAnim = true;
     public int equipSpeed = 100;
     public boolean equipFx = true;
@@ -163,6 +166,7 @@ public class PvpConfig {
         brandPulse = cl(brandPulse, 1, 10);
         brandSize = cl(brandSize, 50, 150);
         equipSpeed = cl(equipSpeed, 50, 200);
+        ringSpeed = cl(ringSpeed, 1, 10);
         themeRGB &= 0xFFFFFF;
         auraStyle = cl(auraStyle, 0, AURA_STYLES.length - 1);
         auraColor = cl(auraColor, 0, COLORS.length - 1);
