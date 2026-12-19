@@ -1,4 +1,5 @@
 {
   "key.pvpvisuals.open": "Open PvP Visuals settings",
-  "category.pvpvisuals": "PvP Visuals"
+  "category.pvpvisuals": "PvP Visuals",
+  "key.pvpvisuals.zoom": "Zoom"
 }

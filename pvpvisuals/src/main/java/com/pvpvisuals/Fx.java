@@ -155,7 +155,7 @@ public final class Fx {
     /** Добивание: у каждого меча своё. */
     public static void finisher(LivingEntity v, ClientPlayerEntity att) {
         EquipAnim.Kind k = EquipAnim.kindFor(att.getMainHandStack().getItem());
-        if (k == null) return;
+        if (k == null || k.ordinal() > 5) return;
         Fin f = new Fin();
         f.k = k.ordinal();
         f.x = v.getX(); f.y = v.getY(); f.z = v.getZ();
@@ -353,6 +353,10 @@ public final class Fx {
         for (float[] b : MODELS[k]) box(e, vc, b[0], b[1], b[2], b[3], b[4], b[5], swatch((int) b[6]), a, light);
     }
 
+    private static float unit(int k, float blocks) {
+        return blocks / LEN[k];
+    }
+
     private static int alphaFor(float age, float fadeStart, float len) {
         return (int) (255 * MathHelper.clamp(1f - (age - fadeStart) / len, 0f, 1f));
     }
@@ -406,7 +410,7 @@ public final class Fx {
                         m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(f.dir + phi));
                         m.translate(0, 0, 0.45f);
                         m.multiply(RotationAxis.POSITIVE_X.rotationDegrees(90f));
-                        float u = 1.5f / 16f;
+                        float u = unit(0, 3.9f);
                         m.scale(u, u, u);
                         model(m, vcp, 0, a, light);
                         m.pop();
@@ -432,7 +436,7 @@ public final class Fx {
                         float rise = 1f - (1f - t) * (1f - t);
                         m.translate(0, -3.9f + 2.5f * rise, 0);
                         m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(f.yaw + age * 6f));
-                        float u = 2.2f / 16f;
+                        float u = unit(1, 3.6f);
                         m.scale(u, u, u);
                         model(m, vcp, 1, a, light);
                     }
@@ -445,7 +449,7 @@ public final class Fx {
                         m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(age * 70f));
                         m.translate(1.25f, 0, 0);
                         m.multiply(RotationAxis.POSITIVE_X.rotationDegrees(90f));
-                        float u = 1.9f / 16f;
+                        float u = unit(2, 3.2f);
                         m.scale(u, u, u);
                         m.translate(0, -LEN[2] / 2f, 0);
                         model(m, vcp, 2, a, light);
@@ -463,7 +467,7 @@ public final class Fx {
                         m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(f.yaw));
                         m.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(s == 0 ? 40f : -40f));
                         m.translate(pos, 0, 0);
-                        float u = 1.9f / 16f;
+                        float u = unit(3, 3.2f);
                         m.scale(u, u, u);
                         m.translate(0, -LEN[3] / 2f, 0);
                         model(m, vcp, 3, a, light);
@@ -493,7 +497,7 @@ public final class Fx {
                         float d = age < 14f ? (float) Math.pow(1f - (age - 9f) / 5f, 2) * 3.2f : 0f;
                         m.translate(0, -0.3 + d, 0);
                         m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(f.yaw));
-                        tipDown(m, 4, 1.8f / 16f);
+                        tipDown(m, 4, unit(4, 3.0f));
                         model(m, vcp, 4, a, light);
                     }
                     break;
@@ -521,7 +525,7 @@ public final class Fx {
                         m.translate(0, -0.3 + d, 0);
                         m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(f.yaw));
                         m.multiply(RotationAxis.POSITIVE_Z.rotation(f.tilt));
-                        tipDown(m, 5, 1.6f / 16f);
+                        tipDown(m, 5, unit(5, 3.0f));
                         model(m, vcp, 5, a, light);
                     }
                     break;

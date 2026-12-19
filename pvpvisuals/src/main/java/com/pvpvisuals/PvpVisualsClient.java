@@ -27,9 +27,13 @@ public class PvpVisualsClient implements ClientModInitializer {
         openKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.pvpvisuals.open", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, "category.pvpvisuals"));
 
+        Tweaks.zoomKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.pvpvisuals.zoom", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_C, "category.pvpvisuals"));
+
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             State.tick(mc);
             EquipAnim.tick(mc);
+            Tweaks.tick(mc);
             while (openKey.wasPressed()) {
                 mc.setScreen(new ConfigScreen(mc.currentScreen));
             }
@@ -42,6 +46,7 @@ public class PvpVisualsClient implements ClientModInitializer {
             if (entityRenderer instanceof PlayerEntityRenderer renderer) {
                 registrationHelper.register(new BrandFeatureRenderer(renderer));
                 registrationHelper.register(new ChinaHatFeatureRenderer(renderer));
+                registrationHelper.register(new SheathFeatureRenderer(renderer));
             }
         });
 

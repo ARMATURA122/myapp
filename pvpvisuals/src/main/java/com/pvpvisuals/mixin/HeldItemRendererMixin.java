@@ -1,6 +1,7 @@
 package com.pvpvisuals.mixin;
 
 import com.pvpvisuals.EquipAnim;
+import com.pvpvisuals.PvpConfig;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.item.HeldItemRenderer;
@@ -19,9 +20,15 @@ public class HeldItemRendererMixin {
                           float swingProgress, ItemStack item, float equipProgress, MatrixStack matrices,
                           VertexConsumerProvider vertexConsumers, int light, CallbackInfo ci) {
         EquipAnim.pushed = false;
-        if (hand == Hand.MAIN_HAND && EquipAnim.active(tickDelta, item)) {
+        PvpConfig c = PvpConfig.INSTANCE;
+        boolean main = hand == Hand.MAIN_HAND;
+        boolean anim = main && EquipAnim.active(tickDelta, item);
+        boolean gun = !item.isEmpty() && EquipAnim.isGun(item);
+        if (anim || c.viewModel || gun) {
             matrices.push();
-            EquipAnim.apply(matrices, tickDelta);
+            if (c.viewModel) EquipAnim.viewModel(matrices, main);
+            if (gun) EquipAnim.gunPitch(matrices, main);
+            if (anim) EquipAnim.apply(matrices, tickDelta);
             EquipAnim.pushed = true;
         }
     }

@@ -15,6 +15,7 @@ public class PvpConfig {
     public static final String[] COLORS = {"Красный", "Оранжевый", "Фиолетовый", "Голубой", "Зелёный", "Розовый"};
     public static final int[] COLOR_RGB = {0xE01818, 0xFF8A1E, 0xA23BFF, 0x22D3EE, 0x34D058, 0xFF5FA8};
     public static final String[] AURA_MODES = {"Всегда", "Мало HP", "Комбо 3+"};
+    public static final String[] SKY_NAMES = {"Обычное", "Эклипс", "Багровая ночь", "Неон-закат", "Звёздная", "Аврора"};
     public static final String[] BRAND_WHO = {"Только я", "Все игроки"};
     public static final String[] THEME_NAMES = {"Красный", "Малиновый", "Оранжевый", "Фиолетовый", "Голубой", "Зелёный", "Розовый", "Белый"};
     public static final int[] THEME_RGB = {0xE01818, 0xC8103C, 0xFF7A1E, 0xA23BFF, 0x22D3EE, 0x34D058, 0xFF5FA8, 0xF0F0F0};
@@ -49,6 +50,24 @@ public class PvpConfig {
     public int brandWho = 0;
     public int brandPulse = 5;
     public boolean chinaHat = true;
+    public boolean sheath = true;
+
+    // Мир
+    public boolean fullbright = false;
+    public boolean zoomOn = true;
+    public int zoomFov = 30;
+    public boolean fixTime = false;
+    public int timeHour = 0;
+    public int skyPreset = 0;
+
+    // Положение рук
+    public boolean viewModel = false;
+    public int vmX = 0, vmY = 0, vmZ = 0, vmScale = 100, vmRot = 0, gunPitch = -45;
+
+    // Панели меню
+    public int[] panelX = {-1, -1, -1, -1, -1, -1};
+    public int[] panelY = {-1, -1, -1, -1, -1, -1};
+    public boolean[] panelCollapsed = new boolean[6];
     public int hatSize = 100;
     public int brandSize = 100;
     public boolean aura = false;
@@ -171,6 +190,14 @@ public class PvpConfig {
         brandPulse = cl(brandPulse, 1, 10);
         brandSize = cl(brandSize, 50, 150);
         hatSize = cl(hatSize, 50, 150);
+        zoomFov = cl(zoomFov, 30, 70);
+        timeHour = cl(timeHour, 0, 23);
+        skyPreset = cl(skyPreset, 0, SKY_NAMES.length - 1);
+        vmX = cl(vmX, -50, 50); vmY = cl(vmY, -50, 50); vmZ = cl(vmZ, -50, 50);
+        vmScale = cl(vmScale, 50, 150); vmRot = cl(vmRot, -30, 30); gunPitch = cl(gunPitch, -90, 0);
+        if (panelX == null || panelX.length != 6) panelX = new int[]{-1, -1, -1, -1, -1, -1};
+        if (panelY == null || panelY.length != 6) panelY = new int[]{-1, -1, -1, -1, -1, -1};
+        if (panelCollapsed == null || panelCollapsed.length != 6) panelCollapsed = new boolean[6];
         equipSpeed = cl(equipSpeed, 50, 200);
         ringSpeed = cl(ringSpeed, 1, 10);
         themeRGB &= 0xFFFFFF;
