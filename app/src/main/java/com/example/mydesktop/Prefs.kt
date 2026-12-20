@@ -7,12 +7,12 @@ class Prefs(context: Context) {
         .getSharedPreferences("desktop_prefs", Context.MODE_PRIVATE)
 
     // ---- Обои ----
-    /** "default" — градиент, "image" — своё изображение, "color" — однотонный фон */
+    /** default, image, color, video, anim */
     var wallpaperMode: String
         get() = sp.getString("wp_mode", "default") ?: "default"
         set(v) = sp.edit().putString("wp_mode", v).apply()
 
-    /** "fill" — заполнить, "fit" — вписать, "center" — по центру */
+    /** fill, fit, center */
     var wallpaperScale: String
         get() = sp.getString("wp_scale", "fill") ?: "fill"
         set(v) = sp.edit().putString("wp_scale", v).apply()
@@ -21,14 +21,18 @@ class Prefs(context: Context) {
         get() = sp.getInt("wp_color", 0xFF1B2735.toInt())
         set(v) = sp.edit().putInt("wp_color", v).apply()
 
-    /** Затемнение обоев, 0..80 % */
+    /** aurora, stars, waves, gradient */
+    var animStyle: String
+        get() = sp.getString("anim_style", "aurora") ?: "aurora"
+        set(v) = sp.edit().putString("anim_style", v).apply()
+
     var dim: Int
-        get() = sp.getInt("dim", 15)
+        get() = sp.getInt("dim", 10)
         set(v) = sp.edit().putInt("dim", v).apply()
 
     // ---- Рабочий стол ----
     var iconSize: Int
-        get() = sp.getInt("icon_size", 64)
+        get() = sp.getInt("icon_size", 56)
         set(v) = sp.edit().putInt("icon_size", v).apply()
 
     var showLabels: Boolean
@@ -37,19 +41,23 @@ class Prefs(context: Context) {
 
     // ---- Панель задач ----
     var taskbarHeight: Int
-        get() = sp.getInt("tb_height", 52)
+        get() = sp.getInt("tb_height", 48)
         set(v) = sp.edit().putInt("tb_height", v).apply()
 
-    /** Непрозрачность панели задач, 0..255 */
     var taskbarAlpha: Int
-        get() = sp.getInt("tb_alpha", 220)
+        get() = sp.getInt("tb_alpha", 225)
         set(v) = sp.edit().putInt("tb_alpha", v).apply()
 
     var use24h: Boolean
         get() = sp.getBoolean("use_24h", true)
         set(v) = sp.edit().putBoolean("use_24h", v).apply()
 
+    var showMiniPlayer: Boolean
+        get() = sp.getBoolean("mini_player", true)
+        set(v) = sp.edit().putBoolean("mini_player", v).apply()
+
     // ---- Система ----
+    /** Запускать сторонние приложения в окнах (нужен freeform) */
     var windowed: Boolean
         get() = sp.getBoolean("windowed", false)
         set(v) = sp.edit().putBoolean("windowed", v).apply()
@@ -62,7 +70,20 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("hide_status", true)
         set(v) = sp.edit().putBoolean("hide_status", v).apply()
 
-    // ---- Закреплённые приложения (ключ = ComponentName.flattenToString) ----
+    var hideNav: Boolean
+        get() = sp.getBoolean("hide_nav", true)
+        set(v) = sp.edit().putBoolean("hide_nav", v).apply()
+
+    var shortcutsOn: Boolean
+        get() = sp.getBoolean("shortcuts_on", true)
+        set(v) = sp.edit().putBoolean("shortcuts_on", v).apply()
+
+    /** Забирать уведомления в центр уведомлений и убирать их из шторки */
+    var hideBanners: Boolean
+        get() = sp.getBoolean("hide_banners", true)
+        set(v) = sp.edit().putBoolean("hide_banners", v).apply()
+
+    // ---- Закрепления ----
     var desktopPins: List<String>
         get() = getList("desktop_pins")
         set(v) = setList("desktop_pins", v)
@@ -70,6 +91,25 @@ class Prefs(context: Context) {
     var taskbarPins: List<String>
         get() = getList("taskbar_pins")
         set(v) = setList("taskbar_pins", v)
+
+    var startPins: List<String>
+        get() = getList("start_pins")
+        set(v) = setList("start_pins", v)
+
+    var startPinsInit: Boolean
+        get() = sp.getBoolean("start_pins_init", false)
+        set(v) = sp.edit().putBoolean("start_pins_init", v).apply()
+
+    var recents: List<String>
+        get() = getList("recents")
+        set(v) = setList("recents", v)
+
+    fun addRecent(key: String) {
+        val l = recents.toMutableList()
+        l.remove(key)
+        l.add(0, key)
+        recents = l.take(8)
+    }
 
     private fun getList(key: String): List<String> =
         (sp.getString(key, "") ?: "").split("|").filter { it.isNotBlank() }

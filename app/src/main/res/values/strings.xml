@@ -1,4 +1,5 @@
 <resources>
     <string name="app_name">Мой рабочий стол</string>
-    <string name="settings_title">Настройки рабочего стола</string>
+    <string name="a11y_label">Мой рабочий стол: клавиши и команды</string>
+    <string name="a11y_desc">Нужна для кнопки Win и сочетаний клавиш (Win+D, Win+E, Alt+Tab и др.) в любых приложениях, а также для блокировки экрана и скриншота. Содержимое экрана не читается.</string>
 </resources>

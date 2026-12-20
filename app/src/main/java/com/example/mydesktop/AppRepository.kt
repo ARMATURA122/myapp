@@ -8,7 +8,6 @@ import android.content.Intent
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.os.Build
-import android.widget.Toast
 
 data class AppEntry(
     val label: String,
@@ -23,8 +22,6 @@ data class AppEntry(
 }
 
 object AppRepository {
-    private var cascade = 0
-
     fun load(ctx: Context): List<AppEntry> {
         val pm = ctx.packageManager
         val query = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -41,32 +38,23 @@ object AppRepository {
     }
 
     /**
-     * Запуск приложения. В оконном режиме просим систему открыть его в окне
-     * заданного размера. Это сработает только если на устройстве включён freeform
-     * (Параметры разработчика → «Окна произвольной формы»). Иначе приложение
-     * откроется как обычно, на весь экран.
+     * Запуск приложения. Если передан bounds, система попробует открыть приложение
+     * в окне такого размера. Это работает только при включённом режиме freeform.
      */
-    fun launch(activity: Activity, app: AppEntry, windowed: Boolean) {
+    fun launch(activity: Activity, app: AppEntry, bounds: Rect?) {
         val intent = Intent(Intent.ACTION_MAIN)
             .addCategory(Intent.CATEGORY_LAUNCHER)
             .setComponent(app.component)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
         try {
-            if (windowed && Build.VERSION.SDK_INT >= 24) {
-                val dm = activity.resources.displayMetrics
-                val w = (dm.widthPixels * 0.62f).toInt()
-                val h = (dm.heightPixels * 0.70f).toInt()
-                val step = activity.dp(36) * (cascade % 5)
-                cascade++
-                val left = (dm.widthPixels - w) / 2 - activity.dp(72) + step
-                val top = activity.dp(24) + step
-                val opts = ActivityOptions.makeBasic().setLaunchBounds(Rect(left, top, left + w, top + h))
+            if (bounds != null && Build.VERSION.SDK_INT >= 24) {
+                val opts = ActivityOptions.makeBasic().setLaunchBounds(bounds)
                 activity.startActivity(intent, opts.toBundle())
             } else {
                 activity.startActivity(intent)
             }
         } catch (e: Exception) {
-            Toast.makeText(activity, "Не удалось открыть ${app.label}", Toast.LENGTH_SHORT).show()
+            activity.toast("Не удалось открыть ${app.label}")
         }
     }
 }

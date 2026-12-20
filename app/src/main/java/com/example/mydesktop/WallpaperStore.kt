@@ -23,10 +23,34 @@ object WallpaperStore {
 
     fun file(ctx: Context) = File(ctx.filesDir, NAME)
     fun exists(ctx: Context) = file(ctx).exists()
-    fun version(ctx: Context): Long = file(ctx).lastModified()
+    fun videoFile(ctx: Context) = File(ctx.filesDir, "wallpaper.mp4")
+    fun version(ctx: Context): Long = maxOf(file(ctx).lastModified(), videoFile(ctx).lastModified())
+
+    /** Копирование видео-обоев внутрь приложения. */
+    fun importVideoAsync(activity: Activity, uri: Uri, onDone: (Boolean) -> Unit) {
+        Thread {
+            val ok = try {
+                val tmp = File(activity.filesDir, "wallpaper_video.tmp")
+                activity.contentResolver.openInputStream(uri)?.use { input ->
+                    FileOutputStream(tmp).use { out -> input.copyTo(out, 64 * 1024) }
+                } ?: throw IllegalStateException("no stream")
+                val target = videoFile(activity)
+                if (target.exists()) target.delete()
+                tmp.renameTo(target)
+            } catch (e: Exception) {
+                false
+            }
+            activity.runOnUiThread {
+                if (ok) Prefs(activity).wallpaperMode = "video"
+                else Toast.makeText(activity, "Не удалось загрузить видео", Toast.LENGTH_SHORT).show()
+                onDone(ok)
+            }
+        }.start()
+    }
 
     fun clear(ctx: Context) {
         file(ctx).delete()
+        videoFile(ctx).delete()
     }
 
     /** Импорт в фоне. onDone вызывается в UI-потоке. */
