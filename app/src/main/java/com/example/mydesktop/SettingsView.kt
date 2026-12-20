@@ -26,7 +26,7 @@ import androidx.core.content.ContextCompat
 
 /** Параметры в окне: вкладки сверху, содержимое ниже (удобно и на узком экране). */
 class SettingsView(private val act: MainActivity, startPage: Int = 0) : LinearLayout(act) {
-    private val names = listOf("Обои", "Рабочий стол", "Панель задач", "Окна", "Клавиши и мышь", "Система", "О программе")
+    private val names = listOf("Обои", "Рабочий стол", "Панель задач", "Окна", "Клавиши и мышь", "Разрешения", "Система", "О программе")
     private val tabRow = LinearLayout(act)
     private val scroll = ScrollView(act)
     private val page = LinearLayout(act)
@@ -77,7 +77,8 @@ class SettingsView(private val act: MainActivity, startPage: Int = 0) : LinearLa
             2 -> taskbarPage()
             3 -> windowsPage()
             4 -> keysPage()
-            5 -> systemPage()
+            5 -> permissionsPage()
+            6 -> systemPage()
             else -> aboutPage()
         }
     }
@@ -226,8 +227,15 @@ class SettingsView(private val act: MainActivity, startPage: Int = 0) : LinearLa
         status("Разрешение WRITE_SECURE_SETTINGS", granted, null) {}
         page.addView(btn("Включить режим окон") { enableFreeform() })
 
+        label("Разделённый экран через специальные возможности")
+        note("Служба специальных возможностей не может менять размер и положение чужих окон, у Android для этого нет такого API. Зато она умеет включать разделённый экран: два приложения рядом. Откройте приложение, нажмите кнопку ниже (или Win+← / Win+→), затем выберите второе приложение в лаунчере.")
+        status("Служба специальных возможностей", a11yOn(), "Включить") {
+            act.launchIntent(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        }
+        page.addView(btn("Разделить экран") { Commands.run(act, "split") })
+
         label("Как выдать разрешение (один раз)")
-        note("1) Включите «Отладку по Wi-Fi» в параметрах разработчика.\n2) В Termux: pkg install android-tools\n3) adb pair ADDR:PORT (код из окна отладки), затем adb connect ADDR:PORT\n4) Выполните команду ниже и перезагрузите телефон.")
+        note("Разрешение отмечается на вкладке «Разрешения».\n1) Включите «Отладку по Wi-Fi» в параметрах разработчика.\n2) В Termux: pkg install android-tools\n3) adb pair ADDR:PORT (код из окна отладки), затем adb connect ADDR:PORT\n4) Выполните команду ниже и перезагрузите телефон.")
         val cmd = "adb shell pm grant " + act.packageName + " android.permission.WRITE_SECURE_SETTINGS"
         note(cmd)
         page.addView(btn("Скопировать команду") {
@@ -278,7 +286,7 @@ class SettingsView(private val act: MainActivity, startPage: Int = 0) : LinearLa
                 "Win+Tab, Ctrl+Shift+Esc — недавние приложения\n" +
                 "Win+M — свернуть все окна\n" +
                 "Win+↑ / ↓ — развернуть / свернуть окно\n" +
-                "Win+← / → — прижать окно влево / вправо\n" +
+                "Win+← / → — прижать окно влево / вправо (в чужом приложении: разделить экран)\n" +
                 "Win+1…9 — приложения на панели задач\n" +
                 "Win+Shift+S, PrintScreen — скриншот (Android 9+)\n" +
                 "Alt+F4 — закрыть окно\n" +
@@ -301,30 +309,98 @@ class SettingsView(private val act: MainActivity, startPage: Int = 0) : LinearLa
         sw("Только альбомная ориентация", null, prefs.landscapeOnly) { prefs.landscapeOnly = it; act.applyAll() }
         note("Лаунчер рисуется на весь экран, включая область вокруг выреза под камеру.")
 
-        section("Уведомления и музыка")
-        status("Доступ к уведомлениям", NotificationManagerCompat.getEnabledListenerPackages(act).contains(act.packageName), "Включить") {
-            act.launchIntent(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-        }
+        section("Уведомления")
         sw(
             "Убирать уведомления из шторки",
-            "Сообщения не показываются поверх рабочего стола, а собираются в центре уведомлений (кнопка справа на панели задач). Звонки, будильники и процессы не затрагиваются.",
+            "Сообщения не показываются поверх рабочего стола, а собираются в центре уведомлений (колокольчик на панели задач). Звонки, будильники и процессы не затрагиваются.",
             prefs.hideBanners
         ) { prefs.hideBanners = it }
-
-        section("Разрешения")
-        val files = if (Build.VERSION.SDK_INT >= 30) Environment.isExternalStorageManager()
-        else ContextCompat.checkSelfPermission(act, android.Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
-        status("Доступ ко всем файлам (проводник)", files, "Выдать") {
-            if (Build.VERSION.SDK_INT >= 30) {
-                act.launchIntent(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, android.net.Uri.parse("package:" + act.packageName)))
-            }
-        }
-        status("Изменение настроек (яркость, поворот)", Settings.System.canWrite(act), "Выдать") {
-            act.launchIntent(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, android.net.Uri.parse("package:" + act.packageName)))
-        }
+        note("Доступ к уведомлениям выдаётся на вкладке «Разрешения».")
 
         section("Лаунчер")
         page.addView(btn("Сделать лаунчером по умолчанию") { act.launchIntent(Intent(Settings.ACTION_HOME_SETTINGS)) })
+    }
+
+    // ------------------------------------------------------------ разрешения
+
+    private fun hasSecure(): Boolean =
+        ContextCompat.checkSelfPermission(act, "android.permission.WRITE_SECURE_SETTINGS") == PackageManager.PERMISSION_GRANTED
+
+    private fun isDefaultHome(): Boolean {
+        val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val ri = act.packageManager.resolveActivity(i, PackageManager.MATCH_DEFAULT_ONLY)
+        return ri?.activityInfo?.packageName == act.packageName
+    }
+
+    private fun batteryOk(): Boolean = try {
+        (act.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isIgnoringBatteryOptimizations(act.packageName)
+    } catch (e: Exception) {
+        false
+    }
+
+    private class Perm(val name: String, val why: String, val ok: Boolean, val action: String, val onClick: () -> Unit)
+
+    private fun permissionsPage() {
+        val pkgUri = android.net.Uri.parse("package:" + act.packageName)
+        val files = if (Build.VERSION.SDK_INT >= 30) Environment.isExternalStorageManager()
+        else ContextCompat.checkSelfPermission(act, android.Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+
+        val list = listOf(
+            Perm("Лаунчер по умолчанию", "Чтобы кнопка «Домой» открывала этот рабочий стол.", isDefaultHome(), "Выбрать") {
+                act.launchIntent(Intent(Settings.ACTION_HOME_SETTINGS))
+            },
+            Perm("Доступ ко всем файлам", "Нужен проводнику.", files, "Выдать") {
+                if (Build.VERSION.SDK_INT >= 30) {
+                    act.launchIntent(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, pkgUri))
+                } else {
+                    androidx.core.app.ActivityCompat.requestPermissions(
+                        act,
+                        arrayOf(android.Manifest.permission.READ_EXTERNAL_STORAGE, android.Manifest.permission.WRITE_EXTERNAL_STORAGE),
+                        1
+                    )
+                }
+            },
+            Perm(
+                "Доступ к уведомлениям", "Центр уведомлений и мини-плеер на панели задач.",
+                NotificationManagerCompat.getEnabledListenerPackages(act).contains(act.packageName), "Включить"
+            ) { act.launchIntent(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
+            Perm("Специальные возможности", "Кнопка Win и сочетания клавиш в любых приложениях, блокировка, скриншот, разделение экрана.", a11yOn(), "Включить") {
+                act.launchIntent(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            },
+            Perm("Изменение системных настроек", "Яркость и автоповорот в быстрых настройках.", Settings.System.canWrite(act), "Выдать") {
+                act.launchIntent(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, pkgUri))
+            },
+            Perm("Без ограничений батареи", "Чтобы Android не выключал службы уведомлений и клавиш.", batteryOk(), "Разрешить") {
+                act.launchIntent(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkgUri))
+            },
+            Perm("Режим окон (WRITE_SECURE_SETTINGS)", "Нужен только для включения freeform-окон. Выдаётся один раз через adb.", hasSecure(), "Как выдать") {
+                showPage(3)
+            }
+        )
+
+        section("Разрешения")
+        val done = list.count { it.ok }
+        note("Выдано: $done из ${list.size}. После возврата из настроек список обновится сам.")
+
+        for (p in list) {
+            val card = LinearLayout(act).apply {
+                orientation = VERTICAL
+                background = act.roundRect(Ui.FIELD, 10)
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+            }
+            card.addView(act.mkText((if (p.ok) "✅  " else "❌  ") + p.name, 13.5f, Ui.TEXT, true))
+            card.addView(act.mkText(p.why, 12f, Ui.MUTED), LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(2) })
+            if (!p.ok) {
+                card.addView(act.pill(p.action, p.onClick), LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(8) })
+            }
+            page.addView(card, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8) })
+        }
+
+        section("Если переключатель серый")
+        note("На Android 13 и новее приложения, установленные не из магазина, не могут получить доступ к уведомлениям и специальным возможностям, пока не разрешены ограниченные настройки.\nОткройте «О приложении» ниже, нажмите ⋮ в правом верхнем углу и выберите «Разрешить ограниченные настройки». Потом повторите выдачу разрешения.")
+        page.addView(btn("Открыть «О приложении»") {
+            act.launchIntent(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkgUri))
+        })
     }
 
     private fun aboutPage() {

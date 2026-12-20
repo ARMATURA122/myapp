@@ -877,8 +877,14 @@ class MainActivity : AppCompatActivity() {
                     windowHost.refreshActive()
                 }
             }
-            cmd == "win_left" -> windowHost.active?.snap(true)
-            cmd == "win_right" -> windowHost.active?.snap(false)
+            cmd == "win_left" -> {
+                val w = windowHost.active
+                if (w != null) w.snap(true) else Commands.run(this, "split")
+            }
+            cmd == "win_right" -> {
+                val w = windowHost.active
+                if (w != null) w.snap(false) else Commands.run(this, "split")
+            }
             cmd == "close_window" -> windowHost.active?.close()
             cmd == "next_window" -> windowHost.cycle()
             cmd.startsWith("app_") -> {

@@ -1,1 +1,0 @@
-{"parent": "pvpvisuals:item/ak_0", "overrides": [{"predicate": {"pvpvisuals:variant": 0.05}, "model": "pvpvisuals:item/ak_1"}, {"predicate": {"pvpvisuals:variant": 0.15}, "model": "pvpvisuals:item/ak_2"}]}

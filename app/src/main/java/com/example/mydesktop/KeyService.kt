@@ -135,11 +135,20 @@ object Commands {
                 KeyService.global(ctx, AccessibilityService.GLOBAL_ACTION_RECENTS)
                 return
             }
+            "split" -> {
+                KeyService.global(ctx, AccessibilityService.GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN)
+                return
+            }
         }
 
         val act = MainActivity.current
         if (act != null && MainActivity.foreground) {
             act.runCommand(cmd)
+            return
+        }
+        if (cmd == "win_left" || cmd == "win_right") {
+            // В чужом приложении Win+← / → включает разделённый экран
+            KeyService.global(ctx, AccessibilityService.GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN)
             return
         }
         if (cmd == "desktop") {
