@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "package": "com.pvpvisuals.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "client": [
+    "HeldItemRendererMixin",
+    "WorldRendererMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
