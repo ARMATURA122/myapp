@@ -14,7 +14,7 @@ public class PetWallpaper extends WallpaperService {
       if (c != null) {
         c.drawColor(0xFF101018);
         float bob = (float)Math.sin(System.currentTimeMillis()/600.0) * 20;
-        Face.draw(c, c.getWidth()/2f, c.getHeight()*.6f + bob, c.getWidth()*.2f, Face.color(PetWallpaper.this));
+        Face.draw(PetWallpaper.this, c, c.getWidth()/2f, c.getHeight()*.65f + bob, c.getWidth()*.22f);
         s.unlockCanvasAndPost(c);
       }
       if (isVisible()) h.postDelayed(frame, 50);

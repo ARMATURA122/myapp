@@ -17,7 +17,8 @@ public class PetService extends AccessibilityService {
   static PetService self;
   final Handler h = new Handler(Looper.getMainLooper());
   WindowManager wm; View pet; WindowManager.LayoutParams lp;
-  float dx = 4, dy = 2;
+  int target = -1; long active = System.currentTimeMillis(), spoke; String lastApp = ""; TextView bubble;
+  final Runnable hide = () -> { if (bubble != null) { wm.removeView(bubble); bubble = null; } if (!this.busy) Face.mood = 0; };
   volatile boolean busy, stop, dragging;
 
   WindowManager.LayoutParams params(int w, int ht){
@@ -32,8 +33,8 @@ public class PetService extends AccessibilityService {
     try { size = Math.max(40, Math.min(150, Integer.parseInt(Face.prefs(this).getString("size","70")))); } catch (Exception e) {}
     final int px = (int)(size * getResources().getDisplayMetrics().density);
     pet = new View(this){ protected void onDraw(Canvas c){
-      Face.draw(c, px/2f, px/2f, px*.45f, Face.color(PetService.this)); }};
-    lp = params(px, px); lp.y = 300;
+      Face.draw(PetService.this, c, px/2f, px/2f, px*.45f); }};
+    lp = params(px, px); lp.y = getResources().getDisplayMetrics().heightPixels - px*2;
     pet.setOnTouchListener(new View.OnTouchListener(){
       float sx, sy; int ox, oy; long t;
       public boolean onTouch(View v, MotionEvent e){
@@ -52,20 +53,41 @@ public class PetService extends AccessibilityService {
     wm.addView(pet, lp);
     h.post(new Runnable(){ public void run(){
       if (self != PetService.this) return;
+      int w = getResources().getDisplayMetrics().widthPixels;
       if (!dragging && !busy) {
-        int w = getResources().getDisplayMetrics().widthPixels, ht = getResources().getDisplayMetrics().heightPixels;
-        lp.x += dx; lp.y += dy;
-        if (lp.x < 0 || lp.x > w - px) dx = lp.x < 0 ? Math.abs(dx) : -Math.abs(dx);
-        if (lp.y < 0 || lp.y > ht - px) dy = lp.y < 0 ? Math.abs(dy) : -Math.abs(dy);
-        wm.updateViewLayout(pet, lp);
+        if (System.currentTimeMillis() - active > 60000) { Face.mood = 4; target = -1; }
+        else if (target < 0 && Math.random() < .004) target = (int)(Math.random() * (w - px));
+        if (target >= 0) {
+          lp.x += Math.max(-4, Math.min(4, target - lp.x)); wm.updateViewLayout(pet, lp);
+          if (lp.x == target) target = -1;
+        }
       }
+      Face.walking = target >= 0 && !busy;
       pet.invalidate(); h.postDelayed(this, 40);
     }});
   }
-  public void onAccessibilityEvent(AccessibilityEvent e){}
+  public void onAccessibilityEvent(AccessibilityEvent e){
+    String app = String.valueOf(e.getPackageName());
+    if (pet == null || busy || app.equals(getPackageName())) return;
+    active = System.currentTimeMillis();
+    if (Face.mood == 4) Face.mood = 0;
+    if (e.getEventType() == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED) { Face.mood = 1; h.removeCallbacks(hide); h.postDelayed(hide, 3000); }
+    else if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && !app.equals(lastApp) && active - spoke > 8000) {
+      String s = app.contains("youtube") ? "О, видосики!" : app.contains("telegram") || app.contains("whatsapp") ? "Кому пишем?"
+        : app.contains("camera") ? "Сфоткай меня!" : app.contains("minecraft") ? "Поиграем!" : app.contains("termux") ? "Кодим?" : null;
+      if (s != null) { lastApp = app; spoke = active; Face.mood = 2; bubble(s); }
+    }
+  }
+  void bubble(String s){
+    h.removeCallbacks(hide); if (bubble != null) wm.removeView(bubble);
+    bubble = new TextView(this); bubble.setText(s); bubble.setTextColor(-1); bubble.setMaxWidth(700);
+    bubble.setPadding(30,20,30,20); bubble.setBackground(Glass.bg(0xD0222238, 40));
+    WindowManager.LayoutParams p = params(-2,-2); p.x = lp.x; p.y = Math.max(0, lp.y - 180);
+    wm.addView(bubble, p); h.postDelayed(hide, 5000);
+  }
   public void onInterrupt(){}
   public void onDestroy(){ self = null; stop = true; if (pet != null) wm.removeView(pet); super.onDestroy(); }
-  void say(String s){ h.post(() -> Toast.makeText(this, s, 1).show()); }
+  void say(String s){ AskActivity.log.append("\n🐾 ").append(s); h.post(() -> bubble(s)); }
 
   void scan(AccessibilityNodeInfo n, List<AccessibilityNodeInfo> list, StringBuilder out){
     if (n == null || list.size() >= 80) return;
@@ -85,7 +107,7 @@ public class PetService extends AccessibilityService {
     c.setRequestProperty("Content-Type", "application/json");
     JSONObject body = new JSONObject().put("model", s.getString("model","")).put("messages", msgs);
     try (OutputStream o = c.getOutputStream()) { o.write(body.toString().getBytes("UTF-8")); }
-    if (c.getResponseCode() >= 300) throw new IOException("Ошибка API " + c.getResponseCode());
+    if (c.getResponseCode() >= 300) throw new IOException("Ошибка API " + c.getResponseCode() + (c.getResponseCode() == 401 ? ": неверный ключ для этого адреса" : ""));
     Scanner in = new Scanner(c.getInputStream(), "UTF-8").useDelimiter("\\A");
     return new JSONObject(in.next()).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content");
   }
@@ -121,7 +143,7 @@ public class PetService extends AccessibilityService {
   }
 
   void run(String task){
-    busy = true; stop = false; Face.mood = 1;
+    if (busy) return; busy = true; stop = false; target = -1; Face.mood = 1;
     new Thread(() -> {
       try {
         JSONArray msgs = new JSONArray().put(new JSONObject().put("role","system").put("content",
