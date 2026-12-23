@@ -101,11 +101,28 @@ public class PetService extends AccessibilityService {
 
   String ask(JSONArray msgs) throws Exception {
     SharedPreferences s = Face.prefs(this);
+    if (s.getString("url","").isEmpty() || s.getString("key","").isEmpty() || s.getString("model","").isEmpty())
+      throw new IOException("Открой AI Pet, выбери сервис, впиши ключ и модель и нажми «Сохранить»");
+    String model = s.getString("model","");
+    for (int attempt = 1; ; attempt++) {
+      try { return send(msgs, model); }
+      catch (IOException e) {
+        String m = String.valueOf(e.getMessage());
+        if (attempt >= 4 || stop || !(m.startsWith("Ошибка API 503") || m.startsWith("Ошибка API 429"))) throw e;
+        say("Сервер занят, пробую ещё раз…");
+        Thread.sleep(3000L * attempt);
+        if (attempt >= 2 && model.startsWith("gemini")) model = "gemini-3.5-flash-lite";
+      }
+    }
+  }
+
+  String send(JSONArray msgs, String model) throws Exception {
+    SharedPreferences s = Face.prefs(this);
     HttpURLConnection c = (HttpURLConnection)new URL(s.getString("url","").replaceAll("/+$","") + "/chat/completions").openConnection();
     c.setConnectTimeout(30000); c.setReadTimeout(90000); c.setDoOutput(true);
     c.setRequestProperty("Authorization", "Bearer " + s.getString("key",""));
     c.setRequestProperty("Content-Type", "application/json");
-    JSONObject body = new JSONObject().put("model", s.getString("model","")).put("messages", msgs);
+    JSONObject body = new JSONObject().put("model", model).put("messages", msgs);
     try (OutputStream o = c.getOutputStream()) { o.write(body.toString().getBytes("UTF-8")); }
     int code = c.getResponseCode();
     if (code >= 300) {
@@ -140,6 +157,12 @@ public class PetService extends AccessibilityService {
     return ok[0];
   }
 
+  boolean tap(AccessibilityNodeInfo n){
+    Rect r = new Rect(); n.getBoundsInScreen(r);
+    if (r.isEmpty() || r.centerX() < 0 || r.centerY() < 0) return false;
+    Path path = new Path(); path.moveTo(r.centerX(), r.centerY());
+    return dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(path, 0, 60)).build(), null, null);
+  }
   boolean swipe(String dir){
     float w = getResources().getDisplayMetrics().widthPixels, ht = getResources().getDisplayMetrics().heightPixels;
     float x = w/2, y = ht/2, ex = x, ey = y;
@@ -200,6 +223,7 @@ public class PetService extends AccessibilityService {
               if (label.toLowerCase().matches("(?s).*(выключ|вимкн|перезагр|перезавант|сброс|power off|restart|reset|отправ|удал|куп|оплат|перевест|подтверд|send|delete|buy|pay|confirm).*") && !confirm(label)) { say("Отменил"); break; }
               while (n != null && !n.isClickable()) n = n.getParent();
               ok = n != null && n.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+              if (!ok) ok = tap(nodes.get(i));
             }
           }
           if (act.equals("scroll")) for (AccessibilityNodeInfo n : nodes) {
