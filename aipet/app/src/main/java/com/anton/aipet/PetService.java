@@ -107,7 +107,15 @@ public class PetService extends AccessibilityService {
     c.setRequestProperty("Content-Type", "application/json");
     JSONObject body = new JSONObject().put("model", s.getString("model","")).put("messages", msgs);
     try (OutputStream o = c.getOutputStream()) { o.write(body.toString().getBytes("UTF-8")); }
-    if (c.getResponseCode() >= 300) throw new IOException("Ошибка API " + c.getResponseCode() + (c.getResponseCode() == 401 ? ": неверный ключ для этого адреса" : ""));
+    int code = c.getResponseCode();
+    if (code >= 300) {
+      String why = "";
+      if (c.getErrorStream() != null) {
+        Scanner err = new Scanner(c.getErrorStream(), "UTF-8").useDelimiter("\\A");
+        if (err.hasNext()) why = err.next();
+      }
+      throw new IOException("Ошибка API " + code + ": " + why.substring(0, Math.min(300, why.length())));
+    }
     Scanner in = new Scanner(c.getInputStream(), "UTF-8").useDelimiter("\\A");
     return new JSONObject(in.next()).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content");
   }
