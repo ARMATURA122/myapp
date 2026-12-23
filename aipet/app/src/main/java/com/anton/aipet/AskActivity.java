@@ -5,6 +5,8 @@ import android.widget.*;
 import android.view.*;
 public class AskActivity extends Activity {
   static final StringBuffer log = new StringBuffer();
+  protected void onResume(){ super.onResume(); if (PetService.self != null) PetService.self.visible(false); }
+  protected void onPause(){ super.onPause(); if (PetService.self != null) PetService.self.visible(true); }
   public void onCreate(Bundle b){
     super.onCreate(b); requestWindowFeature(Window.FEATURE_NO_TITLE);
     LinearLayout l = new LinearLayout(this); l.setOrientation(1); l.setPadding(40,40,40,40);
