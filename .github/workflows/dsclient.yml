@@ -1,0 +1,27 @@
+name: dsclient
+on:
+  workflow_dispatch:
+  push:
+    paths: ["dsclient/**", ".github/workflows/dsclient.yml"]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+      - working-directory: dsclient
+        run: |
+          chmod +x gradlew
+          ./gradlew --stacktrace :Aliucord:make
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dsclient-core
+          if-no-files-found: error
+          path: dsclient/Aliucord/build/outputs/Aliucord.zip
