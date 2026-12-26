@@ -1,0 +1,64 @@
+name: Build Winlator APK
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: brunodev85/winlator-app
+      - name: Patch
+        run: |
+          cat > patch.py <<'PY'
+          J = 'app/src/main/java/com/winlator/'
+          def patch(f, old, new):
+              s = open(J + f, encoding='utf-8').read()
+              assert old in s, 'anchor not found: ' + f + ' / ' + old
+              open(J + f, 'w', encoding='utf-8').write(s.replace(old, new, 1))
+
+          D = 'ContainerDetailFragment.java'
+          patch(D, 'loadScreenSizeSpinner(view, isEditMode() ? container.getScreenSize() : Container.DEFAULT_SCREEN_SIZE);',
+              'loadScreenSizeSpinner(view, isEditMode() ? container.getScreenSize() : (com.winlator.core.GPUHelper.glGetRenderer(context).contains("PowerVR") ? "960x544" : Container.DEFAULT_SCREEN_SIZE));')
+          patch(D, 'final CPUListView cpuListView =', '''android.widget.LinearLayout profiles = new android.widget.LinearLayout(context);
+                  String[][] modes = {{"Скорость", "854x480", Box64Preset.PERFORMANCE}, {"Баланс", "960x544", Box64Preset.INTERMEDIATE}, {"Совместимость", "1280x720", Box64Preset.STABILITY}};
+                  for (String[] m : modes) {
+                      android.widget.Button b = new android.widget.Button(context);
+                      b.setText(m[0]);
+                      b.setAllCaps(false);
+                      b.setTextSize(12);
+                      b.setOnClickListener((v) -> {
+                          loadScreenSizeSpinner(view, m[1]);
+                          Box64PresetManager.loadSpinner(sBox64Preset, m[2]);
+                      });
+                      profiles.addView(b, new android.widget.LinearLayout.LayoutParams(0, -2, 1));
+                  }
+                  ((android.view.ViewGroup)view.findViewById(R.id.ETName).getParent()).addView(profiles, 0);
+
+                  final CPUListView cpuListView =''')
+
+          C = 'ContainersFragment.java'
+          patch(C, 'menuInflater.inflate(R.menu.containers_menu, menu);',
+              'menuInflater.inflate(R.menu.containers_menu, menu);\n        menu.add(0, 9001, 0, "Скачать Steam");')
+          patch(C, 'if (menuItem.getItemId() == R.id.menu_item_add) {', '''if (menuItem.getItemId() == 9001) {
+                      android.app.DownloadManager.Request r = new android.app.DownloadManager.Request(android.net.Uri.parse("https://cdn.akamai.steamstatic.com/client/installer/SteamSetup.exe"));
+                      r.setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, "SteamSetup.exe");
+                      r.setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+                      ((android.app.DownloadManager)getContext().getSystemService(Context.DOWNLOAD_SERVICE)).enqueue(r);
+                      android.widget.Toast.makeText(getContext(), "Загрузка началась. В контейнере откройте D:\\\\SteamSetup.exe", android.widget.Toast.LENGTH_LONG).show();
+                      return true;
+                  }
+                  if (menuItem.getItemId() == R.id.menu_item_add) {''')
+          PY
+          python3 patch.py
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: NDK and CMake
+        run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "ndk;24.0.8215888" "cmake;3.22.1" "platforms;android-35"
+      - name: Build
+        run: bash ./gradlew assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Winlator-APK
+          path: app/build/outputs/apk/debug/*.apk
