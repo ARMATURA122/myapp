@@ -18,8 +18,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(HeldItemRenderer.class)
 public abstract class HeldItemRendererMixin {
     @Shadow
-    private abstract void renderArmHoldingItem(MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light,
-                                               float equipProgress, float swingProgress, Arm arm);
+    private void renderArmHoldingItem(MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light,
+                                               float equipProgress, float swingProgress, Arm arm) {}
 
     @Inject(method = "renderFirstPersonItem", at = @At("HEAD"))
     private void pvp$head(AbstractClientPlayerEntity player, float tickDelta, float pitch, Hand hand,
