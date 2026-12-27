@@ -79,6 +79,11 @@ public class PvpConfig {
     public boolean hudModel = true;
     public boolean buffHud = true;
     public boolean keyHud = true;
+    public boolean cardMenu = true;
+    public int hitColor = 0;
+    public int[] totemPixels = new int[256];
+    public boolean lowFire = true;
+    public boolean lowShield = true;
     public boolean hitMarker = true;
     public boolean killSound = true;
     public boolean targetBox = true;

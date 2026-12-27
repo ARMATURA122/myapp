@@ -354,6 +354,7 @@ public class ConfigScreen extends Screen {
                 .sets.add(new OToggle("Добивание мечом", () -> c.killSword, v -> c.killSword = v));
         mod(p, "Метка попадания", () -> c.hitMarker, v -> c.hitMarker = v);
         mod(p, "Звук убийства", () -> c.killSound, v -> c.killSound = v);
+        mod(p, "Цвет удара", null, null).sets.add(new OCycle("Цвет", HitColor.NAMES, () -> c.hitColor, v -> c.hitColor = v));
         mod(p, "Вспышка при уроне", () -> c.hurtFlash, v -> c.hurtFlash = v);
         mod(p, "Виньетка мало HP", () -> c.lowHpVignette, v -> c.lowHpVignette = v)
                 .sets.add(new OSlider("Порог HP", 1, 20, () -> c.lowHpThreshold, v -> c.lowHpThreshold = v));
@@ -412,11 +413,14 @@ public class ConfigScreen extends Screen {
             mod(p, swordItems[i], null, null).sets.add(new OModels(swordItems[i], SWORD_IMG, SWORD_NAMES, true,
                     () -> c.swordModel[idx], v -> c.swordModel[idx] = v));
         }
+        mod(p, "Свой тотем", null, null).sets.add(new OAction("Нарисовать", () -> client.setScreen(new TotemEditorScreen(this))));
         mod(p, "Арбалет (AWP)", null, null).sets.add(new OModels("AWP", AWP_IMG, AWP_NAMES, false, () -> c.awpSkin, v -> c.awpSkin = v));
         mod(p, "Лук (AK-47)", null, null).sets.add(new OModels("AK", AK_IMG, AK_NAMES, false, () -> c.akSkin, v -> c.akSkin = v));
         panels.add(p);
 
         p = new Panel("Мир", 5);
+        mod(p, "Низкий огонь", () -> c.lowFire, v -> c.lowFire = v);
+        mod(p, "Низкий щит", () -> c.lowShield, v -> c.lowShield = v);
         mod(p, "Fullbright", () -> c.fullbright, v -> c.fullbright = v);
         mod(p, "Зум (клавиша C)", () -> c.zoomOn, v -> c.zoomOn = v)
                 .sets.add(new OSlider("FOV", 30, 70, () -> c.zoomFov, v -> c.zoomFov = v));
@@ -444,6 +448,7 @@ public class ConfigScreen extends Screen {
         th.sets.add(new OSlider("Синий", 0, 255, () -> c.themeRGB & 255, v -> c.themeRGB = v | (c.themeRGB & 0xFFFF00)));
         th.sets.add(new OToggle("Цвет на гифке", () -> c.tintGif, v -> c.tintGif = v));
         Module ui = mod(p, "Интерфейс", null, null);
+        ui.sets.add(new OToggle("Меню-карточки", () -> c.cardMenu, v -> c.cardMenu = v));
         ui.sets.add(new OToggle("Чёрно-белый", () -> c.uiMono, v -> c.uiMono = v));
         ui.sets.add(new OToggle("Шрифт Roboto", () -> c.uiFont, v -> c.uiFont = v));
         ui.sets.add(new OToggle("Фон-гифка", () -> c.uiGif, v -> c.uiGif = v));
@@ -537,7 +542,12 @@ public class ConfigScreen extends Screen {
             g.setShaderColor(1f, 1f, 1f, 1f);
         }
         if (c.uiDim > 0) g.fill(0, 0, width, height, ((int) (c.uiDim * 2.55f) << 24));
-        g.drawCenteredTextWithShadow(textRenderer, Ui.t("PvP Visuals  -  ЛКМ: вкл/выкл, ПКМ: настройки, колесо: прокрутка"), width / 2, 4, 0xFFFFFFFF);
+        if (!c.cardMenu) g.drawCenteredTextWithShadow(textRenderer, Ui.t("PvP Visuals  -  ЛКМ: вкл/выкл, ПКМ: настройки, колесо: прокрутка"), width / 2, 4, 0xFFFFFFFF);
+
+        if (c.cardMenu) {
+            renderCards(g, mx, my);
+            return;
+        }
 
         for (Panel p : panels) {
             clampScroll(p);
@@ -577,10 +587,144 @@ public class ConfigScreen extends Screen {
         }
     }
 
+    // ---------- меню карточками ----------
+    private static final int SIDE = 74, CARD_H = 34;
+    private int cat = 0, cardScroll = 0;
+    private Module detail;
+
+    private Panel category() {
+        for (Panel p : panels) if (p.idx == cat) return p;
+        return panels.get(0);
+    }
+
+    private int previewW() {
+        return width > 320 ? 86 : 0;
+    }
+
+    private int areaW() {
+        return width - SIDE - previewW() - 16;
+    }
+
+    private int cols() {
+        return Math.max(1, areaW() / 92);
+    }
+
+    private void renderCards(DrawContext g, int mx, int my) {
+        g.fill(4, 4, width - 4, height - 4, 0xD0141820);
+        g.drawText(textRenderer, Ui.t("PvP Visuals"), 10, 10, Ui.argb(0xFF), true);
+        for (Panel p : panels) {
+            int y = 26 + p.idx * 18;
+            if (p.idx == cat) g.fill(8, y, SIDE, y + 16, 0x60FFFFFF);
+            g.drawText(textRenderer, Ui.t(p.title), 14, y + 4, 0xFFFFFFFF, true);
+        }
+        int x0 = SIDE + 8;
+        Panel p = category();
+        g.drawText(textRenderer, Ui.t(detail == null ? p.title : "< " + detail.name), x0, 10, 0xFFFFFFFF, true);
+        g.enableScissor(x0 - 2, 24, x0 + areaW(), height - 8);
+        if (detail == null) {
+            int cw = areaW() / cols();
+            for (int i = 0; i < p.mods.size(); i++) {
+                Module m = p.mods.get(i);
+                int x = x0 + (i % cols()) * cw, y = 26 + (i / cols()) * (CARD_H + 4) - cardScroll;
+                boolean on = m.on != null && m.on.getAsBoolean();
+                g.fill(x, y, x + cw - 4, y + CARD_H, on ? Ui.shade(0.45f, 0xD0) : 0x50FFFFFF);
+                Hud.border(g, x, y, cw - 4, CARD_H, on ? Ui.argb(0xFF) : 0x40FFFFFF);
+                g.drawText(textRenderer, Ui.t(Ui.fit(textRenderer, m.name, cw - 12)), x + 5, y + 5, 0xFFFFFFFF, true);
+                if (m.on != null) g.drawText(textRenderer, Ui.t(on ? "Вкл" : "Выкл"), x + 5, y + 21, on ? 0xFF7CFF8A : 0xFF9AA3B0, true);
+                if (!m.sets.isEmpty()) g.drawText(textRenderer, Ui.t("Настр."), x + cw - 40, y + 21, 0xFFCFD6E0, true);
+            }
+        } else {
+            int w = Math.min(160, areaW() - 4), y = 26 - cardScroll;
+            for (Opt s : detail.sets) {
+                s.draw(g, textRenderer, x0, y, w, in(mx, my, x0, y, w, s.h()));
+                y += s.h() + 2;
+            }
+        }
+        g.disableScissor();
+        if (previewW() > 0 && client.player != null) {
+            int cx = width - previewW() / 2 - 6;
+            net.minecraft.client.gui.screen.ingame.InventoryScreen.drawEntity(g, cx, height - 44,
+                    Math.min(60, height / 4), cx - mx, height / 2f - my, client.player);
+        }
+        g.fill(width - 80, height - 30, width - 12, height - 12, 0xFF2E9E55);
+        g.drawText(textRenderer, Ui.t("Готово"), width - 64, height - 25, 0xFFFFFFFF, true);
+    }
+
+    private void clickCards(double mx, double my, int button) {
+        PvpConfig c = PvpConfig.INSTANCE;
+        if (in(mx, my, width - 80, height - 30, 68, 18)) {
+            close();
+            return;
+        }
+        for (Panel p : panels) {
+            if (in(mx, my, 8, 26 + p.idx * 18, SIDE - 8, 16)) {
+                cat = p.idx;
+                detail = null;
+                cardScroll = 0;
+                return;
+            }
+        }
+        int x0 = SIDE + 8;
+        if (detail != null && my < 24 && mx >= x0) {
+            detail = null;
+            cardScroll = 0;
+            return;
+        }
+        if (my < 24 || my > height - 8 || mx < x0 || mx >= x0 + areaW()) return;
+        if (detail == null) {
+            Panel p = category();
+            int cw = areaW() / cols();
+            for (int i = 0; i < p.mods.size(); i++) {
+                Module m = p.mods.get(i);
+                int x = x0 + (i % cols()) * cw, y = 26 + (i / cols()) * (CARD_H + 4) - cardScroll;
+                if (!in(mx, my, x, y, cw - 4, CARD_H)) continue;
+                boolean settings = !m.sets.isEmpty()
+                        && (button == 1 || m.on == null || (mx > x + cw - 46 && my > y + 17));
+                if (settings) {
+                    detail = m;
+                    cardScroll = 0;
+                } else if (m.on != null) {
+                    m.setOn.accept(!m.on.getAsBoolean());
+                }
+                PvpConfig.save();
+                return;
+            }
+        } else {
+            int w = Math.min(160, areaW() - 4), y = 26 - cardScroll;
+            for (Opt s : detail.sets) {
+                if (in(mx, my, x0, y, w, s.h())) {
+                    s.click((int) mx - x0, (int) my - y, button);
+                    if (s.slider()) {
+                        dragOpt = s;
+                        dragSX = x0;
+                        dragSW = w;
+                    }
+                    PvpConfig.save();
+                    return;
+                }
+                y += s.h() + 2;
+            }
+        }
+    }
+
+    private void scrollCards(double amount) {
+        int total = 0;
+        if (detail == null) {
+            total = ((category().mods.size() + cols() - 1) / cols()) * (CARD_H + 4);
+        } else {
+            for (Opt s : detail.sets) total += s.h() + 2;
+        }
+        cardScroll = Math.max(0, Math.min(cardScroll - (int) (amount * 20), Math.max(0, total - (height - 40))));
+    }
+
     // ---------- мышь ----------
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
         PvpConfig c = PvpConfig.INSTANCE;
+        if (c.cardMenu) {
+            clickCards(mx, my, button);
+            return true;
+        }
         for (int pi = panels.size() - 1; pi >= 0; pi--) {
             Panel p = panels.get(pi);
             int x = c.panelX[p.idx], y = c.panelY[p.idx];
@@ -657,6 +801,10 @@ public class ConfigScreen extends Screen {
     @Override
     public boolean mouseScrolled(double mx, double my, double amount) {
         PvpConfig c = PvpConfig.INSTANCE;
+        if (c.cardMenu) {
+            scrollCards(amount);
+            return true;
+        }
         for (int pi = panels.size() - 1; pi >= 0; pi--) {
             Panel p = panels.get(pi);
             int x = c.panelX[p.idx], y = c.panelY[p.idx];

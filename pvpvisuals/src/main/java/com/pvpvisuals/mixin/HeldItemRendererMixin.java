@@ -36,9 +36,11 @@ public abstract class HeldItemRendererMixin {
         boolean anim = main && EquipAnim.active(tickDelta, item);
         boolean reload = main && EquipAnim.reloadActive(tickDelta, item);
         boolean gun = !item.isEmpty() && EquipAnim.isGun(item);
-        if (anim || reload || c.viewModel || gun) {
+        boolean shield = c.lowShield && item.isOf(net.minecraft.item.Items.SHIELD);
+        if (anim || reload || c.viewModel || gun || shield) {
             matrices.push();
             if (c.viewModel) EquipAnim.viewModel(matrices, main);
+            if (shield) matrices.translate(0f, -0.18f, 0f);
             if (gun && c.gunArm && !player.isInvisible()) {
                 matrices.push();
                 if (anim) EquipAnim.apply(matrices, tickDelta);

@@ -29,6 +29,7 @@ public class PvpVisualsClient implements ClientModInitializer {
         PvpConfig.load();
         Fx.init();
         AltMove.init();
+        Totem.init();
 
         // обводка цели (проверяется глубина: сквозь стены не видно)
         net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents.AFTER_ENTITIES.register(ctx -> {
@@ -67,6 +68,7 @@ public class PvpVisualsClient implements ClientModInitializer {
             EquipAnim.tick(mc);
             Tweaks.tick(mc);
             Effects.cursedTick(mc);
+            HitColor.tick(mc);
             while (openKey.wasPressed()) {
                 mc.setScreen(new ConfigScreen(mc.currentScreen));
             }

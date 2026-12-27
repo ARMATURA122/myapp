@@ -40,11 +40,25 @@ public class WingsFeatureRenderer extends FeatureRenderer<AbstractClientPlayerEn
         MatrixStack.Entry e = m.peek();
         VertexConsumer vc = vcp.getBuffer(RenderLayer.getEntityCutoutNoCull(Fx.WHITE));
         for (int side = -1; side <= 1; side += 2) {
-            if (style == 1 || style == 3) membraneWing(e, vc, light, side, flap, style);
-            else featherWing(e, vc, light, side, flap, style);
+            // несколько слоёв разной яркости дают толщину
+            for (int layer = 0; layer < 5; layer++) {
+                depth = layer * 0.012f;
+                if (style == 1 || style == 3) membraneWing(e, vc, shaded(light, layer), side, flap, style);
+                else featherWing(e, vc, shaded(light, layer), side, flap, style);
+            }
+            depth = 0f;
         }
         m.pop();
     }
+
+    /** Задние слои темнее: уменьшаем освещение. */
+    private static int shaded(int light, int layer) {
+        int block = Math.max(0, (light & 0xFFFF) - (4 - layer) * 24);
+        int sky = Math.max(0, (light >>> 16) - (4 - layer) * 24);
+        return block | (sky << 16);
+    }
+
+    private static float depth = 0f;
 
     private static void pt(MatrixStack.Entry e, VertexConsumer vc, int light, int rgb, int side, float flap,
                            float u, float v, float zb) {
@@ -52,7 +66,7 @@ public class WingsFeatureRenderer extends FeatureRenderer<AbstractClientPlayerEn
         float uu = u * cf - v * sf, vv = u * sf + v * cf;
         Matrix4f mat = e.getPositionMatrix();
         Matrix3f nm = e.getNormalMatrix();
-        Fx.vtxc(vc, mat, nm, side * (0.13f + uu), 0.06f - vv, zb + 0.15f * uu, 0f, 0f, rgb, 255, light, 0f, 0f, 1f);
+        Fx.vtxc(vc, mat, nm, side * (0.13f + uu), 0.06f - vv, zb + depth + 0.15f * uu, 0f, 0f, rgb, 255, light, 0f, 0f, 1f);
     }
 
     private void tri(MatrixStack.Entry e, VertexConsumer vc, int light, int rgb, int side, float flap, float zb,

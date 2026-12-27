@@ -5,7 +5,9 @@
   "client": [
     "HeldItemRendererMixin",
     "WorldRendererMixin",
-    "HandledScreenAccessor"
+    "HandledScreenAccessor",
+    "FireOverlayMixin",
+    "OverlayTextureAccessor"
   ],
   "injectors": {
     "defaultRequire": 1
