@@ -21,4 +21,16 @@ public interface HandledScreenAccessor {
 
     @Accessor("backgroundHeight")
     int pvp$height();
+
+    @Accessor("x")
+    void pvp$setLeft(int x);
+
+    @Accessor("y")
+    void pvp$setTop(int y);
+
+    @Accessor("backgroundWidth")
+    void pvp$setWidth(int w);
+
+    @Accessor("backgroundHeight")
+    void pvp$setHeight(int h);
 }

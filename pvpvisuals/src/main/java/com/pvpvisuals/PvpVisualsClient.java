@@ -29,6 +29,7 @@ public class PvpVisualsClient implements ClientModInitializer {
         PvpConfig.load();
         Fx.init();
         AltMove.init();
+        RustInventory.init();
         Totem.init();
 
         // обводка цели (проверяется глубина: сквозь стены не видно)

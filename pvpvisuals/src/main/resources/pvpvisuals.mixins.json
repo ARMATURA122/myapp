@@ -8,7 +8,10 @@
     "HandledScreenAccessor",
     "FireOverlayMixin",
     "OverlayTextureAccessor",
-    "RustSlotMixin"
+    "RustSlotMixin",
+    "SlotAccessor",
+    "RustInventoryMixin",
+    "StatusBarsMixin"
   ],
   "injectors": {
     "defaultRequire": 1

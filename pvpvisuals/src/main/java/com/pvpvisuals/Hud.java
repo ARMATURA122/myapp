@@ -73,6 +73,7 @@ public final class Hud {
             net.minecraft.client.gui.screen.ingame.InventoryScreen.drawEntity(g, sw - 30, sh - 12, 30, 0f, 0f, p);
         }
         if (c.buffHud) drawBuffs(g, mc, p, sw);
+        if (c.rustBars && !p.isCreative() && !p.isSpectator()) RustInventory.bars(g, sw - 156, sh - 46);
         if (c.keyHud) drawKeys(g, mc, sw - 70, sh / 2 - 10);
         if (c.hitMarker && State.tick - State.lastHitTick < 6) {
             for (int i = 4; i < 9; i++) {

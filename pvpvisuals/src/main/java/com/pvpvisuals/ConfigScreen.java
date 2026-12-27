@@ -338,6 +338,7 @@ public class ConfigScreen extends Screen {
         mod(p, "3D-модель игрока", () -> c.hudModel, v -> c.hudModel = v);
         mod(p, "Время зелий", () -> c.buffHud, v -> c.buffHud = v);
         mod(p, "Клавиши и CPS", () -> c.keyHud, v -> c.keyHud = v);
+        mod(p, "Полоски как в Rust", () -> c.rustBars, v -> c.rustBars = v);
         mod(p, "Числа урона", () -> c.damageNumbers, v -> c.damageNumbers = v);
         Module lay = mod(p, "Макет HUD", null, null);
         lay.sets.add(new OSlider("Масштаб %", 50, 200, () -> c.hudScale, v -> c.hudScale = v));

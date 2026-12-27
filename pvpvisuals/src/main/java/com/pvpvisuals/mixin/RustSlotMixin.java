@@ -28,7 +28,8 @@ public abstract class RustSlotMixin {
     @Inject(method = "render", require = 0, at = @At(value = "INVOKE", shift = At.Shift.AFTER,
             target = "Lnet/minecraft/client/gui/screen/ingame/HandledScreen;drawBackground(Lnet/minecraft/client/gui/DrawContext;FII)V"))
     private void pvp$rustPanel(DrawContext g, int mouseX, int mouseY, float delta, CallbackInfo ci) {
-        if (!PvpConfig.INSTANCE.rustUi) return;
+        if (!PvpConfig.INSTANCE.rustUi
+                || (Object) this instanceof net.minecraft.client.gui.screen.ingame.InventoryScreen) return;
         HandledScreenAccessor a = (HandledScreenAccessor) this;
         // мягкое затемнение: стрелки печи и окно персонажа остаются видны
         g.fill(a.pvp$x() + 3, a.pvp$y() + 3, a.pvp$x() + a.pvp$width() - 3, a.pvp$y() + a.pvp$height() - 3, 0x605A5142);

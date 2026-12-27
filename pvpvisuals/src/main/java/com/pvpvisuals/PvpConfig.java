@@ -81,6 +81,7 @@ public class PvpConfig {
     public boolean keyHud = true;
     public boolean cardMenu = true;
     public boolean rustUi = true;
+    public boolean rustBars = true;
     public int cape = 0;
     public int pet = 0;
     public int hitColor = 0;
