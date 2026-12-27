@@ -33,11 +33,12 @@ public abstract class HeldItemRendererMixin {
         EquipAnim.pushed = false;
         PvpConfig c = PvpConfig.INSTANCE;
         boolean main = hand == Hand.MAIN_HAND;
-        boolean anim = main && EquipAnim.active(tickDelta, item);
+        boolean knife = main && com.pvpvisuals.KnifeAnim.knife(item) >= 0;
+        boolean anim = main && !knife && EquipAnim.active(tickDelta, item);
         boolean reload = main && EquipAnim.reloadActive(tickDelta, item);
         boolean gun = !item.isEmpty() && EquipAnim.isGun(item);
         boolean shield = c.lowShield && item.isOf(net.minecraft.item.Items.SHIELD);
-        if (anim || reload || c.viewModel || gun || shield) {
+        if (anim || reload || c.viewModel || gun || shield || knife) {
             matrices.push();
             if (c.viewModel) EquipAnim.viewModel(matrices, main);
             if (shield) matrices.translate(0f, -0.18f, 0f);
@@ -62,6 +63,7 @@ public abstract class HeldItemRendererMixin {
             if (gun) EquipAnim.gunPitch(matrices, main);
             if (anim) EquipAnim.apply(matrices, tickDelta);
             if (reload) EquipAnim.applyReload(matrices, tickDelta);
+            if (knife) com.pvpvisuals.KnifeAnim.apply(matrices, player, item, swingProgress);
             EquipAnim.pushed = true;
         }
     }
