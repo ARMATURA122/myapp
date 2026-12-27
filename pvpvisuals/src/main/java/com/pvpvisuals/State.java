@@ -116,6 +116,7 @@ public final class State {
             hpLast = hp;
             if (!target.isAlive() && !deathHandled) {
                 deathHandled = true;
+                if (tick - lastHitTick <= 40) KillFx.spawn(p, target);
                 if (c.killSound && tick - lastHitTick <= 40) {
                     p.playSound(net.minecraft.sound.SoundEvents.ENTITY_PLAYER_LEVELUP, 0.7f, 1.6f);
                 }

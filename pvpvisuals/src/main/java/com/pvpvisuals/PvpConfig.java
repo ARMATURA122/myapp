@@ -85,6 +85,7 @@ public class PvpConfig {
     public boolean rustPause = true;
     public boolean liveClouds = true;
     public int hat = 0;
+    public int killStyle = 3;
     public boolean spirits = true;
     public int ambience = 0;
     public int layoutVersion = 0;
@@ -236,6 +237,11 @@ public class PvpConfig {
             layoutVersion = 1;
             statsX = 1;
             statsY = 1;
+        }
+        if (layoutVersion < 2) {
+            layoutVersion = 2;
+            gunPitch = 0;
+            gunFlip = 0;
         }
         if (swordModel == null || swordModel.length != 6) swordModel = new int[]{0, 1, 2, 3, 4, 5};
         for (int i = 0; i < 6; i++) swordModel[i] = cl(swordModel[i], 0, 8);

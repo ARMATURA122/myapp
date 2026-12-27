@@ -356,6 +356,7 @@ public class ConfigScreen extends Screen {
         mod(p, "Метка попадания", () -> c.hitMarker, v -> c.hitMarker = v);
         mod(p, "Звук убийства", () -> c.killSound, v -> c.killSound = v);
         mod(p, "Цвет удара", null, null).sets.add(new OCycle("Цвет", HitColor.NAMES, () -> c.hitColor, v -> c.hitColor = v));
+        mod(p, "Монолит и серебро", null, null).sets.add(new OCycle("Убийство", KillFx.NAMES, () -> c.killStyle, v -> c.killStyle = v));
         mod(p, "Вспышка при уроне", () -> c.hurtFlash, v -> c.hurtFlash = v);
         mod(p, "Виньетка мало HP", () -> c.lowHpVignette, v -> c.lowHpVignette = v)
                 .sets.add(new OSlider("Порог HP", 1, 20, () -> c.lowHpThreshold, v -> c.lowHpThreshold = v));

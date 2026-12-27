@@ -31,6 +31,7 @@ public class PvpVisualsClient implements ClientModInitializer {
         AltMove.init();
         RustInventory.init();
         Totem.init();
+        KillFx.init();
         KnifeMesh.init();
         LiveClouds.init();
 
