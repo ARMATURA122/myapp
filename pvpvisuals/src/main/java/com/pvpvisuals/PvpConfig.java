@@ -82,6 +82,10 @@ public class PvpConfig {
     public boolean cardMenu = true;
     public boolean rustUi = true;
     public boolean rustBars = true;
+    public boolean rustPause = true;
+    public boolean spirits = true;
+    public int ambience = 0;
+    public int layoutVersion = 0;
     public int cape = 0;
     public int pet = 0;
     public int hitColor = 0;
@@ -226,8 +230,13 @@ public class PvpConfig {
         wings = cl(wings, 0, 4);
         awpSkin = cl(awpSkin, 0, 3);
         akSkin = cl(akSkin, 0, 3);
+        if (layoutVersion < 1) {
+            layoutVersion = 1;
+            statsX = 1;
+            statsY = 1;
+        }
         if (swordModel == null || swordModel.length != 6) swordModel = new int[]{0, 1, 2, 3, 4, 5};
-        for (int i = 0; i < 6; i++) swordModel[i] = cl(swordModel[i], 0, 5);
+        for (int i = 0; i < 6; i++) swordModel[i] = cl(swordModel[i], 0, 8);
         zoomFov = cl(zoomFov, 30, 70);
         timeHour = cl(timeHour, 0, 23);
         skyPreset = cl(skyPreset, 0, SKY_NAMES.length - 1);

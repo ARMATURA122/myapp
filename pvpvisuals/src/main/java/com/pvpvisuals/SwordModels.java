@@ -10,9 +10,9 @@ import java.util.List;
 /** 3D-мечи: боксы {x0,y0,z0,x1,y1,z1,цвет-в-атласе}; читаются из assets/pvpvisuals/swordboxes/*.txt. */
 public final class SwordModels {
     // порядок = EquipAnim.Kind: netherite, diamond, iron, stone, golden, wooden
-    private static final String[] NAMES = {"netherite", "diamond", "iron", "stone", "golden", "wooden"};
-    public static final float[][][] MODELS = new float[6][][];
-    public static final float[] LEN = new float[6];
+    private static final String[] NAMES = {"netherite", "diamond", "iron", "stone", "golden", "wooden", "karambit", "butterfly", "m9"};
+    public static final float[][][] MODELS = new float[9][][];
+    public static final float[] LEN = new float[9];
 
     static {
         for (int i = 0; i < NAMES.length; i++) load(i);

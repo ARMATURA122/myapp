@@ -70,7 +70,7 @@ public final class Hud {
 
         if (c.hudModel) {
             // персонаж повторяет бег и удары игрока
-            net.minecraft.client.gui.screen.ingame.InventoryScreen.drawEntity(g, sw - 30, sh - 12, 30, 0f, 0f, p);
+            net.minecraft.client.gui.screen.ingame.InventoryScreen.drawEntity(g, sw - 98, sh / 2 + 34, 26, 0f, 0f, p);
         }
         if (c.buffHud) drawBuffs(g, mc, p, sw);
         if (c.rustBars && !p.isCreative() && !p.isSpectator()) RustInventory.bars(g, sw - 156, sh - 46);
@@ -169,7 +169,7 @@ public final class Hud {
                 drawStats(g, mc, p, c, x, y);
                 break;
             default:
-                drawInfo(g, mc, p, x, y);
+                if (preview || !PvpConfig.INSTANCE.rustBars) drawInfo(g, mc, p, x, y);
                 break;
         }
     }

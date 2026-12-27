@@ -15,7 +15,7 @@ public final class Effects {
     private Effects() {
     }
 
-    private static DustParticleEffect dust(int rgb, float size) {
+    static DustParticleEffect dust(int rgb, float size) {
         return new DustParticleEffect(
                 new Vector3f(((rgb >> 16) & 0xFF) / 255f, ((rgb >> 8) & 0xFF) / 255f, (rgb & 0xFF) / 255f), size);
     }

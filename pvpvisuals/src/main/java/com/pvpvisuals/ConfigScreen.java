@@ -19,10 +19,10 @@ public class ConfigScreen extends Screen {
     private static final int FRAMES = 25, BG_W = 440, BG_H = 181;
     private static final Identifier[] BG = new Identifier[FRAMES];
     private static final Identifier[] PREV = new Identifier[10];
-    private static final Identifier[] SWORD_IMG = new Identifier[6];
+    private static final Identifier[] SWORD_IMG = new Identifier[9];
     private static final Identifier[] AWP_IMG = new Identifier[4];
     private static final Identifier[] AK_IMG = new Identifier[4];
-    private static final String[] SWORD_NAMES = {"Меч Гатса", "Frostmourne", "Готический", "Изогнутый", "Проклятый клинок", "Багровый"};
+    private static final String[] SWORD_NAMES = {"Меч Гатса", "Frostmourne", "Готический", "Изогнутый", "Проклятый клинок", "Багровый", "Керамбит", "Бабочка", "Штык M9"};
     private static final String[] AWP_NAMES = {"Genesis", "Белая", "Молния", "CS2"};
     private static final String[] AK_NAMES = {"Граффити", "Case Hardened", "Белый", "Rust"};
     private static final String[] VM_NAMES = {"Своё", "Ванильное", "Как на скрине", "Как в CS"};
@@ -30,7 +30,7 @@ public class ConfigScreen extends Screen {
     static {
         for (int i = 0; i < FRAMES; i++) BG[i] = new Identifier("pvpvisuals", "textures/gui/bg/f" + i + ".png");
         for (int i = 1; i < PREV.length; i++) PREV[i] = new Identifier("pvpvisuals", "textures/sky/prev" + i + ".png");
-        for (int i = 0; i < 6; i++) SWORD_IMG[i] = new Identifier("pvpvisuals", "textures/gui/models/sword_" + i + ".png");
+        for (int i = 0; i < 9; i++) SWORD_IMG[i] = new Identifier("pvpvisuals", "textures/gui/models/sword_" + i + ".png");
         for (int i = 0; i < 4; i++) {
             AWP_IMG[i] = new Identifier("pvpvisuals", "textures/gui/models/awp_" + i + ".png");
             AK_IMG[i] = new Identifier("pvpvisuals", "textures/gui/models/ak_" + i + ".png");
@@ -373,6 +373,7 @@ public class ConfigScreen extends Screen {
         mod(p, "Крылья", null, null).sets.add(new OCycle("Стиль", new String[]{"Нет", "Дракон", "Ангел", "Летучая мышь", "Лёд"}, () -> c.wings, v -> c.wings = v));
         mod(p, "Плащ", null, null).sets.add(new OCycle("Плащ", CapePetRenderer.CAPES, () -> c.cape, v -> c.cape = v));
         mod(p, "Питомец", null, null).sets.add(new OCycle("Питомец", CapePetRenderer.PETS, () -> c.pet, v -> c.pet = v));
+        mod(p, "Духи вокруг цели", () -> c.spirits, v -> c.spirits = v);
         mod(p, "Круг у цели", () -> c.targetRing, v -> c.targetRing = v)
                 .sets.add(new OSlider("Скорость", 1, 10, () -> c.ringSpeed, v -> c.ringSpeed = v));
         mod(p, "Обводка цели", () -> c.targetBox, v -> c.targetBox = v);
@@ -424,6 +425,7 @@ public class ConfigScreen extends Screen {
         p = new Panel("Мир", 5);
         mod(p, "Низкий огонь", () -> c.lowFire, v -> c.lowFire = v);
         mod(p, "Низкий щит", () -> c.lowShield, v -> c.lowShield = v);
+        mod(p, "Атмосфера", null, null).sets.add(new OCycle("Сезон", Ambience.NAMES, () -> c.ambience, v -> c.ambience = v));
         mod(p, "Fullbright", () -> c.fullbright, v -> c.fullbright = v);
         mod(p, "Зум (клавиша C)", () -> c.zoomOn, v -> c.zoomOn = v)
                 .sets.add(new OSlider("FOV", 30, 70, () -> c.zoomFov, v -> c.zoomFov = v));
@@ -452,6 +454,7 @@ public class ConfigScreen extends Screen {
         th.sets.add(new OToggle("Цвет на гифке", () -> c.tintGif, v -> c.tintGif = v));
         Module ui = mod(p, "Интерфейс", null, null);
         ui.sets.add(new OToggle("Инвентарь как в Rust", () -> c.rustUi, v -> c.rustUi = v));
+        ui.sets.add(new OToggle("Пауза как в Rust", () -> c.rustPause, v -> c.rustPause = v));
         ui.sets.add(new OToggle("Меню-карточки", () -> c.cardMenu, v -> c.cardMenu = v));
         ui.sets.add(new OToggle("Чёрно-белый", () -> c.uiMono, v -> c.uiMono = v));
         ui.sets.add(new OToggle("Шрифт Roboto", () -> c.uiFont, v -> c.uiFont = v));

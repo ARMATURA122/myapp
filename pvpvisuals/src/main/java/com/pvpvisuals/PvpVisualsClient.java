@@ -70,6 +70,12 @@ public class PvpVisualsClient implements ClientModInitializer {
             Tweaks.tick(mc);
             Effects.cursedTick(mc);
             HitColor.tick(mc);
+            Ambience.tick(mc);
+            if (PvpConfig.INSTANCE.rustPause && mc.world != null
+                    && mc.currentScreen instanceof net.minecraft.client.gui.screen.GameMenuScreen
+                    && !net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(mc.currentScreen).isEmpty()) {
+                mc.setScreen(new RustPauseScreen());
+            }
             while (openKey.wasPressed()) {
                 mc.setScreen(new ConfigScreen(mc.currentScreen));
             }
