@@ -18,7 +18,7 @@ import org.joml.Matrix4f;
 
 /** Своё небо: сфера с панорамой вместо ванильного неба (только Верхний мир). */
 public final class CustomSky {
-    public static final Identifier[] TEX = new Identifier[6];
+    public static final Identifier[] TEX = new Identifier[7];
 
     static {
         for (int i = 1; i < TEX.length; i++) TEX[i] = new Identifier("pvpvisuals", "textures/sky/sky" + i + ".png");

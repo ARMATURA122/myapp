@@ -18,7 +18,7 @@ public class ConfigScreen extends Screen {
     private static final int PW = 124, HEAD = 15, ROW = 13;
     private static final int FRAMES = 25, BG_W = 440, BG_H = 181;
     private static final Identifier[] BG = new Identifier[FRAMES];
-    private static final Identifier[] PREV = new Identifier[6];
+    private static final Identifier[] PREV = new Identifier[7];
     private static final Identifier[] SWORD_IMG = new Identifier[6];
     private static final Identifier[] AWP_IMG = new Identifier[4];
     private static final Identifier[] AK_IMG = new Identifier[4];
@@ -186,7 +186,7 @@ public class ConfigScreen extends Screen {
 
         @Override
         int h() {
-            return 2 * 23 + ROW;
+            return 3 * 23 + ROW;
         }
 
         @Override
@@ -204,14 +204,14 @@ public class ConfigScreen extends Screen {
                 }
             }
             String nm = PvpConfig.SKY_NAMES[cur];
-            g.drawText(tr, Ui.t(nm), x + (w - tr.getWidth(Ui.t(nm))) / 2, y + 2 * 23 + 2, 0xFFFFFFFF, true);
+            g.drawText(tr, Ui.t(nm), x + (w - tr.getWidth(Ui.t(nm))) / 2, y + 3 * 23 + 2, 0xFFFFFFFF, true);
         }
 
         @Override
         void click(int lx, int ly, int button) {
             int col = lx / 39, row = ly / 23;
             int i = row * 3 + col;
-            if (col < 3 && row < 2 && i < PvpConfig.SKY_NAMES.length && lx % 39 < 36 && ly % 23 < 20) {
+            if (col < 3 && row < 3 && i < PvpConfig.SKY_NAMES.length && lx % 39 < 36 && ly % 23 < 20) {
                 PvpConfig.INSTANCE.skyPreset = i;
             }
         }
@@ -335,6 +335,8 @@ public class ConfigScreen extends Screen {
         st.sets.add(new OToggle("FPS", () -> c.showFps, v -> c.showFps = v));
         st.sets.add(new OToggle("Пинг", () -> c.showPing, v -> c.showPing = v));
         mod(p, "Инфо (броня/HP)", () -> c.infoHud, v -> c.infoHud = v);
+        mod(p, "3D-модель игрока", () -> c.hudModel, v -> c.hudModel = v);
+        mod(p, "Время зелий", () -> c.buffHud, v -> c.buffHud = v);
         mod(p, "Числа урона", () -> c.damageNumbers, v -> c.damageNumbers = v);
         Module lay = mod(p, "Макет HUD", null, null);
         lay.sets.add(new OSlider("Масштаб %", 50, 200, () -> c.hudScale, v -> c.hudScale = v));

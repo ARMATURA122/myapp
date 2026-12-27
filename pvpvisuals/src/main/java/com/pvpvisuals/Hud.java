@@ -68,7 +68,28 @@ public final class Hud {
         }
         m.pop();
 
+        if (c.hudModel) {
+            // персонаж повторяет бег и удары игрока
+            net.minecraft.client.gui.screen.ingame.InventoryScreen.drawEntity(g, sw - 30, sh - 12, 30, 0f, 0f, p);
+        }
+        if (c.buffHud) drawBuffs(g, mc, p, sw);
+
         if (c.damageNumbers) drawPopups(g, mc, sw, sh);
+    }
+
+    private static void drawBuffs(DrawContext g, MinecraftClient mc, ClientPlayerEntity p, int sw) {
+        int y = 40;
+        for (net.minecraft.entity.effect.StatusEffectInstance e : p.getStatusEffects()) {
+            int sec = e.getDuration() / 20;
+            String time = e.isInfinite() ? "∞" : String.format("%d:%02d", sec / 60, sec % 60);
+            String line = e.getEffectType().getName().getString()
+                    + (e.getAmplifier() > 0 ? " " + (e.getAmplifier() + 1) : "") + "  " + time;
+            int w = mc.textRenderer.getWidth(Ui.t(line));
+            g.fill(sw - w - 10, y - 2, sw - 2, y + 10, 0x90000000);
+            g.drawText(mc.textRenderer, Ui.t(line), sw - w - 6, y,
+                    0xFF000000 | e.getEffectType().getColor(), true);
+            y += 14;
+        }
     }
 
     // ---------- геометрия блоков ----------
