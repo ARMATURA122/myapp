@@ -9,4 +9,16 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 public interface HandledScreenAccessor {
     @Accessor("focusedSlot")
     Slot pvp$focusedSlot();
+
+    @Accessor("x")
+    int pvp$x();
+
+    @Accessor("y")
+    int pvp$y();
+
+    @Accessor("backgroundWidth")
+    int pvp$width();
+
+    @Accessor("backgroundHeight")
+    int pvp$height();
 }

@@ -80,6 +80,9 @@ public class PvpConfig {
     public boolean buffHud = true;
     public boolean keyHud = true;
     public boolean cardMenu = true;
+    public boolean rustUi = true;
+    public int cape = 0;
+    public int pet = 0;
     public int hitColor = 0;
     public int[] totemPixels = new int[256];
     public boolean lowFire = true;

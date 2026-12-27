@@ -82,6 +82,7 @@ public class PvpVisualsClient implements ClientModInitializer {
                 registrationHelper.register(new BrandFeatureRenderer(renderer));
                 registrationHelper.register(new SheathFeatureRenderer(renderer));
                 registrationHelper.register(new WingsFeatureRenderer(renderer));
+                registrationHelper.register(new CapePetRenderer(renderer));
             }
         });
 

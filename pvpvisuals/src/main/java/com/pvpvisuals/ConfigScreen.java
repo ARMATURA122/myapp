@@ -370,6 +370,8 @@ public class ConfigScreen extends Screen {
         au.sets.add(new OCycle("Стиль", PvpConfig.AURA_STYLES, () -> c.auraStyle, v -> c.auraStyle = v));
         au.sets.add(new OSlider("Плотность", 1, 8, () -> c.auraDensity, v -> c.auraDensity = v));
         mod(p, "Крылья", null, null).sets.add(new OCycle("Стиль", new String[]{"Нет", "Дракон", "Ангел", "Летучая мышь", "Лёд"}, () -> c.wings, v -> c.wings = v));
+        mod(p, "Плащ", null, null).sets.add(new OCycle("Плащ", CapePetRenderer.CAPES, () -> c.cape, v -> c.cape = v));
+        mod(p, "Питомец", null, null).sets.add(new OCycle("Питомец", CapePetRenderer.PETS, () -> c.pet, v -> c.pet = v));
         mod(p, "Круг у цели", () -> c.targetRing, v -> c.targetRing = v)
                 .sets.add(new OSlider("Скорость", 1, 10, () -> c.ringSpeed, v -> c.ringSpeed = v));
         mod(p, "Обводка цели", () -> c.targetBox, v -> c.targetBox = v);
@@ -448,6 +450,7 @@ public class ConfigScreen extends Screen {
         th.sets.add(new OSlider("Синий", 0, 255, () -> c.themeRGB & 255, v -> c.themeRGB = v | (c.themeRGB & 0xFFFF00)));
         th.sets.add(new OToggle("Цвет на гифке", () -> c.tintGif, v -> c.tintGif = v));
         Module ui = mod(p, "Интерфейс", null, null);
+        ui.sets.add(new OToggle("Инвентарь как в Rust", () -> c.rustUi, v -> c.rustUi = v));
         ui.sets.add(new OToggle("Меню-карточки", () -> c.cardMenu, v -> c.cardMenu = v));
         ui.sets.add(new OToggle("Чёрно-белый", () -> c.uiMono, v -> c.uiMono = v));
         ui.sets.add(new OToggle("Шрифт Roboto", () -> c.uiFont, v -> c.uiFont = v));
@@ -609,45 +612,104 @@ public class ConfigScreen extends Screen {
         return Math.max(1, areaW() / 92);
     }
 
-    private void renderCards(DrawContext g, int mx, int my) {
-        g.fill(4, 4, width - 4, height - 4, 0xD0141820);
-        g.drawText(textRenderer, Ui.t("PvP Visuals"), 10, 10, Ui.argb(0xFF), true);
-        for (Panel p : panels) {
-            int y = 26 + p.idx * 18;
-            if (p.idx == cat) g.fill(8, y, SIDE, y + 16, 0x60FFFFFF);
-            g.drawText(textRenderer, Ui.t(p.title), 14, y + 4, 0xFFFFFFFF, true);
+    private final long openedAt = System.currentTimeMillis();
+    private long lastFrame = System.currentTimeMillis();
+    private float catY = -1f;
+    private int shownCat = -1;
+    private Module shownDetail;
+    private long pageAt = 0;
+    private final java.util.Map<Module, float[]> anim = new java.util.HashMap<>();
+
+    private static void round(DrawContext g, int x, int y, int w, int h, int col) {
+        g.fill(x + 3, y, x + w - 3, y + 1, col);
+        g.fill(x + 1, y + 1, x + w - 1, y + 3, col);
+        g.fill(x, y + 3, x + w, y + h - 3, col);
+        g.fill(x + 1, y + h - 3, x + w - 1, y + h - 1, col);
+        g.fill(x + 3, y + h - 1, x + w - 3, y + h, col);
+    }
+
+    private static int mix(int a, int b, float k) {
+        int out = 0;
+        for (int sh = 0; sh < 32; sh += 8) {
+            int va = (a >>> sh) & 255, vb = (b >>> sh) & 255;
+            out |= (int) (va + (vb - va) * k) << sh;
         }
+        return out;
+    }
+
+    private static float ease(float k) {
+        k = Math.max(0f, Math.min(1f, k));
+        return 1f - (1f - k) * (1f - k) * (1f - k);
+    }
+
+    private void renderCards(DrawContext g, int mx, int my) {
+        long now = System.currentTimeMillis();
+        float step = Math.min(1f, (now - lastFrame) / 90f);
+        lastFrame = now;
+        if (shownCat != cat || shownDetail != detail) {
+            shownCat = cat;
+            shownDetail = detail;
+            pageAt = now;
+        }
+        float open = ease((now - openedAt) / 220f);
+        float scale = 0.9f + 0.1f * open;
+        g.getMatrices().push();
+        g.getMatrices().translate(width / 2f * (1 - scale), height / 2f * (1 - scale), 0f);
+        g.getMatrices().scale(scale, scale, 1f);
+
+        round(g, 4, 4, width - 8, height - 8, 0xC8545A64);
+        round(g, 8, 24, SIDE - 4, height - 32, 0x50202428);
+        g.drawText(textRenderer, Ui.t("PvP Visuals"), 11, 11, 0xFFFFFFFF, true);
+        float target = 26 + cat * 18;
+        catY = catY < 0 ? target : catY + (target - catY) * step;
+        round(g, 10, Math.round(catY), SIDE - 8, 16, 0xFF3FAE5A);
+        for (Panel p : panels) g.drawText(textRenderer, Ui.t(p.title), 16, 30 + p.idx * 18, 0xFFFFFFFF, true);
+
         int x0 = SIDE + 8;
         Panel p = category();
-        g.drawText(textRenderer, Ui.t(detail == null ? p.title : "< " + detail.name), x0, 10, 0xFFFFFFFF, true);
+        g.drawText(textRenderer, Ui.t(detail == null ? p.title : "< " + detail.name), x0, 11, 0xFFFFFFFF, true);
         g.enableScissor(x0 - 2, 24, x0 + areaW(), height - 8);
         if (detail == null) {
             int cw = areaW() / cols();
             for (int i = 0; i < p.mods.size(); i++) {
                 Module m = p.mods.get(i);
+                float in = ease((now - pageAt - i * 25) / 200f);
                 int x = x0 + (i % cols()) * cw, y = 26 + (i / cols()) * (CARD_H + 4) - cardScroll;
                 boolean on = m.on != null && m.on.getAsBoolean();
-                g.fill(x, y, x + cw - 4, y + CARD_H, on ? Ui.shade(0.45f, 0xD0) : 0x50FFFFFF);
-                Hud.border(g, x, y, cw - 4, CARD_H, on ? Ui.argb(0xFF) : 0x40FFFFFF);
-                g.drawText(textRenderer, Ui.t(Ui.fit(textRenderer, m.name, cw - 12)), x + 5, y + 5, 0xFFFFFFFF, true);
-                if (m.on != null) g.drawText(textRenderer, Ui.t(on ? "Вкл" : "Выкл"), x + 5, y + 21, on ? 0xFF7CFF8A : 0xFF9AA3B0, true);
-                if (!m.sets.isEmpty()) g.drawText(textRenderer, Ui.t("Настр."), x + cw - 40, y + 21, 0xFFCFD6E0, true);
+                boolean hover = in(mx, my, x, y, cw - 4, CARD_H);
+                float[] v = anim.computeIfAbsent(m, k -> new float[2]);
+                v[0] += ((hover ? 1f : 0f) - v[0]) * step;
+                v[1] += ((on ? 1f : 0f) - v[1]) * step;
+                int dy = y + Math.round((1 - in) * 14 - v[0] * 2);
+                if (in <= 0f) continue;
+                round(g, x, dy, cw - 4, CARD_H, mix(mix(0x70262A30, 0xD02F6B45, v[1]), 0xE0909AA8, v[0] * 0.35f));
+                g.drawText(textRenderer, Ui.t(Ui.fit(textRenderer, m.name, cw - 12)), x + 5, dy + 5, 0xFFFFFFFF, true);
+                if (m.on != null) {
+                    int sx = x + 5, sy = dy + 21;
+                    round(g, sx, sy, 20, 9, mix(0xFF5A606A, 0xFF3FD06A, v[1]));
+                    int knob = sx + 1 + Math.round(11 * v[1]);
+                    round(g, knob, sy + 1, 7, 7, 0xFFFFFFFF);
+                }
+                if (!m.sets.isEmpty()) g.drawText(textRenderer, Ui.t("Настр."), x + cw - 40, dy + 21, 0xFFE4E8EE, true);
             }
         } else {
             int w = Math.min(160, areaW() - 4), y = 26 - cardScroll;
+            int slide = Math.round((1 - ease((now - pageAt) / 200f)) * 30);
             for (Opt s : detail.sets) {
-                s.draw(g, textRenderer, x0, y, w, in(mx, my, x0, y, w, s.h()));
+                s.draw(g, textRenderer, x0 + slide, y, w, in(mx, my, x0, y, w, s.h()));
                 y += s.h() + 2;
             }
         }
         g.disableScissor();
         if (previewW() > 0 && client.player != null) {
             int cx = width - previewW() / 2 - 6;
+            round(g, width - previewW() - 8, 24, previewW(), height - 60, 0x50202428);
             net.minecraft.client.gui.screen.ingame.InventoryScreen.drawEntity(g, cx, height - 44,
                     Math.min(60, height / 4), cx - mx, height / 2f - my, client.player);
         }
-        g.fill(width - 80, height - 30, width - 12, height - 12, 0xFF2E9E55);
+        round(g, width - 80, height - 30, 68, 18, in(mx, my, width - 80, height - 30, 68, 18) ? 0xFF45C26A : 0xFF2E9E55);
         g.drawText(textRenderer, Ui.t("Готово"), width - 64, height - 25, 0xFFFFFFFF, true);
+        g.getMatrices().pop();
     }
 
     private void clickCards(double mx, double my, int button) {
