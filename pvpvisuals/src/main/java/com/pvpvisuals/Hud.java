@@ -44,6 +44,8 @@ public final class Hud {
     }
 
     public static void render(DrawContext g, float tickDelta) {
+        net.minecraft.client.gui.screen.Screen open = MinecraftClient.getInstance().currentScreen;
+        if (open != null && !(open instanceof net.minecraft.client.gui.screen.ChatScreen)) return;
         MinecraftClient mc = MinecraftClient.getInstance();
         ClientPlayerEntity p = mc.player;
         if (p == null || mc.options.hudHidden) return;

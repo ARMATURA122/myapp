@@ -371,6 +371,7 @@ public class ConfigScreen extends Screen {
         au.sets.add(new OCycle("Стиль", PvpConfig.AURA_STYLES, () -> c.auraStyle, v -> c.auraStyle = v));
         au.sets.add(new OSlider("Плотность", 1, 8, () -> c.auraDensity, v -> c.auraDensity = v));
         mod(p, "Крылья", null, null).sets.add(new OCycle("Стиль", new String[]{"Нет", "Дракон", "Ангел", "Летучая мышь", "Лёд"}, () -> c.wings, v -> c.wings = v));
+        mod(p, "Аксессуар на голову", null, null).sets.add(new OCycle("Вещь", CapePetRenderer.HATS, () -> c.hat, v -> c.hat = v));
         mod(p, "Плащ", null, null).sets.add(new OCycle("Плащ", CapePetRenderer.CAPES, () -> c.cape, v -> c.cape = v));
         mod(p, "Питомец", null, null).sets.add(new OCycle("Питомец", CapePetRenderer.PETS, () -> c.pet, v -> c.pet = v));
         mod(p, "Духи вокруг цели", () -> c.spirits, v -> c.spirits = v);
@@ -425,6 +426,7 @@ public class ConfigScreen extends Screen {
         p = new Panel("Мир", 5);
         mod(p, "Низкий огонь", () -> c.lowFire, v -> c.lowFire = v);
         mod(p, "Низкий щит", () -> c.lowShield, v -> c.lowShield = v);
+        mod(p, "Живые облака", () -> c.liveClouds, v -> c.liveClouds = v);
         mod(p, "Атмосфера", null, null).sets.add(new OCycle("Сезон", Ambience.NAMES, () -> c.ambience, v -> c.ambience = v));
         mod(p, "Fullbright", () -> c.fullbright, v -> c.fullbright = v);
         mod(p, "Зум (клавиша C)", () -> c.zoomOn, v -> c.zoomOn = v)
@@ -661,12 +663,20 @@ public class ConfigScreen extends Screen {
         g.getMatrices().translate(width / 2f * (1 - scale), height / 2f * (1 - scale), 0f);
         g.getMatrices().scale(scale, scale, 1f);
 
-        round(g, 4, 4, width - 8, height - 8, 0xC8545A64);
-        round(g, 8, 24, SIDE - 4, height - 32, 0x50202428);
+        g.fillGradient(0, 0, width, height, 0x90080A14, 0xC0150B26);
+        for (int i = 0; i < 28; i++) {
+            int px = (int) ((i * 97 + now / (30 + i % 7 * 9)) % (width + 10));
+            int py = (int) (height - (i * 53 + now / (22 + i % 5 * 11)) % (height + 10));
+            g.fill(px, py, px + 1 + i % 2, py + 1 + i % 2, Ui.argb(0x70));
+        }
+        round(g, 3, 3, width - 6, height - 6, Ui.argb(0x90));
+        round(g, 4, 4, width - 8, height - 8, 0xEC10121C);
+        round(g, 8, 24, SIDE - 4, height - 32, 0xFF171A27);
         g.drawText(textRenderer, Ui.t("PvP Visuals"), 11, 11, 0xFFFFFFFF, true);
         float target = 26 + cat * 18;
         catY = catY < 0 ? target : catY + (target - catY) * step;
-        round(g, 10, Math.round(catY), SIDE - 8, 16, 0xFF3FAE5A);
+        round(g, 10, Math.round(catY), SIDE - 8, 16, Ui.shade(0.55f, 0xFF));
+        g.fill(10, Math.round(catY) + 3, 12, Math.round(catY) + 13, Ui.argb(0xFF));
         for (Panel p : panels) g.drawText(textRenderer, Ui.t(p.title), 16, 30 + p.idx * 18, 0xFFFFFFFF, true);
 
         int x0 = SIDE + 8;
@@ -686,11 +696,11 @@ public class ConfigScreen extends Screen {
                 v[1] += ((on ? 1f : 0f) - v[1]) * step;
                 int dy = y + Math.round((1 - in) * 14 - v[0] * 2);
                 if (in <= 0f) continue;
-                round(g, x, dy, cw - 4, CARD_H, mix(mix(0x70262A30, 0xD02F6B45, v[1]), 0xE0909AA8, v[0] * 0.35f));
+                round(g, x, dy, cw - 4, CARD_H, mix(mix(0xFF1B1F2E, Ui.shade(0.32f, 0xFF), v[1]), 0xFF4A5270, v[0] * 0.45f));
                 g.drawText(textRenderer, Ui.t(Ui.fit(textRenderer, m.name, cw - 12)), x + 5, dy + 5, 0xFFFFFFFF, true);
                 if (m.on != null) {
                     int sx = x + 5, sy = dy + 21;
-                    round(g, sx, sy, 20, 9, mix(0xFF5A606A, 0xFF3FD06A, v[1]));
+                    round(g, sx, sy, 20, 9, mix(0xFF3A4054, Ui.argb(0xFF), v[1]));
                     int knob = sx + 1 + Math.round(11 * v[1]);
                     round(g, knob, sy + 1, 7, 7, 0xFFFFFFFF);
                 }
@@ -711,7 +721,7 @@ public class ConfigScreen extends Screen {
             net.minecraft.client.gui.screen.ingame.InventoryScreen.drawEntity(g, cx, height - 44,
                     Math.min(60, height / 4), cx - mx, height / 2f - my, client.player);
         }
-        round(g, width - 80, height - 30, 68, 18, in(mx, my, width - 80, height - 30, 68, 18) ? 0xFF45C26A : 0xFF2E9E55);
+        round(g, width - 80, height - 30, 68, 18, in(mx, my, width - 80, height - 30, 68, 18) ? Ui.argb(0xFF) : Ui.shade(0.65f, 0xFF));
         g.drawText(textRenderer, Ui.t("Готово"), width - 64, height - 25, 0xFFFFFFFF, true);
         g.getMatrices().pop();
     }

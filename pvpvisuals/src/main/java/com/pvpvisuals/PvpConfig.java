@@ -83,6 +83,8 @@ public class PvpConfig {
     public boolean rustUi = true;
     public boolean rustBars = true;
     public boolean rustPause = true;
+    public boolean liveClouds = true;
+    public int hat = 0;
     public boolean spirits = true;
     public int ambience = 0;
     public int layoutVersion = 0;

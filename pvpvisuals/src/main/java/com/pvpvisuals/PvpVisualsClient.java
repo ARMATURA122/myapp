@@ -31,6 +31,7 @@ public class PvpVisualsClient implements ClientModInitializer {
         AltMove.init();
         RustInventory.init();
         Totem.init();
+        LiveClouds.init();
 
         // обводка цели (проверяется глубина: сквозь стены не видно)
         net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents.AFTER_ENTITIES.register(ctx -> {
