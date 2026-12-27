@@ -17,6 +17,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(HeldItemRenderer.class)
 public abstract class HeldItemRendererMixin {
+    @org.spongepowered.asm.mixin.Unique
+    private float pvp$aim;
+    @org.spongepowered.asm.mixin.Unique
+    private long pvp$aimTime;
+
     @Shadow
     private void renderArmHoldingItem(MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light,
                                                float equipProgress, float swingProgress, Arm arm) {}
@@ -41,6 +46,16 @@ public abstract class HeldItemRendererMixin {
                 Arm arm = main ? player.getMainArm() : player.getMainArm().getOpposite();
                 this.renderArmHoldingItem(matrices, vertexConsumers, light, equipProgress, swingProgress, arm);
                 matrices.pop();
+            }
+            if (gun && main) {
+                // плавный переход к прицелу, пока зажата кнопка использования
+                long now = System.currentTimeMillis();
+                float step = Math.min(1f, (now - pvp$aimTime) / 120f);
+                pvp$aimTime = now;
+                boolean aiming = net.minecraft.client.MinecraftClient.getInstance().options.useKey.isPressed();
+                pvp$aim += ((aiming ? 1f : 0f) - pvp$aim) * step;
+                float side = player.getMainArm() == Arm.RIGHT ? -1f : 1f;
+                matrices.translate(side * 0.42f * pvp$aim, 0.08f * pvp$aim, 0f);
             }
             if (gun) EquipAnim.gunPitch(matrices, main);
             if (anim) EquipAnim.apply(matrices, tickDelta);

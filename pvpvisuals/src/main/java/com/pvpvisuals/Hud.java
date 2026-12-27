@@ -73,6 +73,17 @@ public final class Hud {
             net.minecraft.client.gui.screen.ingame.InventoryScreen.drawEntity(g, sw - 30, sh - 12, 30, 0f, 0f, p);
         }
         if (c.buffHud) drawBuffs(g, mc, p, sw);
+        if (c.keyHud) drawKeys(g, mc, sw - 70, sh / 2 - 10);
+        if (c.hitMarker && State.tick - State.lastHitTick < 6) {
+            for (int i = 4; i < 9; i++) {
+                for (int dx = -1; dx <= 1; dx += 2) {
+                    for (int dy = -1; dy <= 1; dy += 2) {
+                        int hx = sw / 2 + dx * i, hy = sh / 2 + dy * i;
+                        g.fill(hx, hy, hx + 1, hy + 1, 0xFFFFFFFF);
+                    }
+                }
+            }
+        }
 
         if (c.damageNumbers) drawPopups(g, mc, sw, sh);
     }
@@ -90,6 +101,23 @@ public final class Hud {
                     0xFF000000 | e.getEffectType().getColor(), true);
             y += 14;
         }
+    }
+
+    private static void key(DrawContext g, MinecraftClient mc, String label, boolean down, int x, int y, int w) {
+        g.fill(x, y, x + w, y + 18, down ? 0xD0FFFFFF : 0x80000000);
+        g.drawText(mc.textRenderer, Ui.t(label), x + (w - mc.textRenderer.getWidth(Ui.t(label))) / 2, y + 5,
+                down ? 0xFF000000 : 0xFFFFFFFF, false);
+    }
+
+    private static void drawKeys(DrawContext g, MinecraftClient mc, int x, int y) {
+        net.minecraft.client.option.GameOptions o = mc.options;
+        key(g, mc, "W", o.forwardKey.isPressed(), x + 21, y, 18);
+        key(g, mc, "A", o.leftKey.isPressed(), x + 1, y + 20, 18);
+        key(g, mc, "S", o.backKey.isPressed(), x + 21, y + 20, 18);
+        key(g, mc, "D", o.rightKey.isPressed(), x + 41, y + 20, 18);
+        key(g, mc, "ЛКМ " + State.clicks.size(), o.attackKey.isPressed(), x + 1, y + 40, 38);
+        key(g, mc, "ПКМ", o.useKey.isPressed(), x + 41, y + 40, 22);
+        key(g, mc, "___", o.jumpKey.isPressed(), x + 1, y + 60, 62);
     }
 
     // ---------- геометрия блоков ----------

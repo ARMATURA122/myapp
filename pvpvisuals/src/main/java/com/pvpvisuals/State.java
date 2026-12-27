@@ -35,7 +35,7 @@ public final class State {
     public static final ArrayDeque<Long> clicks = new ArrayDeque<>();
     public static final List<Popup> popups = new ArrayList<>();
 
-    private static long lastHitTick = -1000;
+    public static long lastHitTick = -1000;
     private static boolean lastAttackDown = false;
     private static int lastPlayerHurt = 0;
     private static LivingEntity hpTracked = null;
@@ -116,6 +116,9 @@ public final class State {
             hpLast = hp;
             if (!target.isAlive() && !deathHandled) {
                 deathHandled = true;
+                if (c.killSound && tick - lastHitTick <= 40) {
+                    p.playSound(net.minecraft.sound.SoundEvents.ENTITY_PLAYER_LEVELUP, 0.7f, 1.6f);
+                }
                 if (c.killEffect && tick - lastHitTick <= 40) {
                     Effects.killBurst(target);
                     if (c.killSword) Fx.finisher(target, p);
@@ -135,6 +138,7 @@ public final class State {
         if (combo > 0 && tick - lastHitTick > 60) combo = 0;
 
         Effects.tick(mc);
+        Effects.wingTick(mc);
         Fx.tick();
     }
 }

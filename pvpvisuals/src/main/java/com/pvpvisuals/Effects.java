@@ -147,4 +147,17 @@ public final class Effects {
             if (i % 3 == 0) w.addParticle(ParticleTypes.ELECTRIC_SPARK, x, y, z, dx * 1.5, dy * 1.5, dz * 1.5);
         }
     }
+
+    /** Искры вокруг крыльев, видны в виде от третьего лица. */
+    public static void wingTick(MinecraftClient mc) {
+        PvpConfig c = PvpConfig.INSTANCE;
+        if (!c.wingParticles || c.wings <= 0 || mc.world == null || mc.options.getPerspective().isFirstPerson()) return;
+        Random r = mc.world.getRandom();
+        double yaw = Math.toRadians(mc.player.bodyYaw);
+        double side = (r.nextDouble() - 0.5) * 1.8;
+        double x = mc.player.getX() + Math.sin(yaw) * 0.45 + Math.cos(yaw) * side;
+        double z = mc.player.getZ() - Math.cos(yaw) * 0.45 + Math.sin(yaw) * side;
+        mc.world.addParticle(dust(r.nextBoolean() ? 0xFFFFFF : 0x8A5CFF, 0.6f),
+                x, mc.player.getY() + 0.8 + r.nextDouble() * 0.9, z, 0, 0, 0);
+    }
 }

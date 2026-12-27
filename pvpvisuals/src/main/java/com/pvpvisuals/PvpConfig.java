@@ -15,7 +15,7 @@ public class PvpConfig {
     public static final String[] COLORS = {"Красный", "Оранжевый", "Фиолетовый", "Голубой", "Зелёный", "Розовый"};
     public static final int[] COLOR_RGB = {0xE01818, 0xFF8A1E, 0xA23BFF, 0x22D3EE, 0x34D058, 0xFF5FA8};
     public static final String[] AURA_MODES = {"Всегда", "Мало HP", "Комбо 3+"};
-    public static final String[] SKY_NAMES = {"Обычное", "Эклипс", "Багровая ночь", "Неон-закат", "Звёздная", "Аврора", "Белое"};
+    public static final String[] SKY_NAMES = {"Обычное", "Эклипс", "Багровая ночь", "Неон-закат", "Звёздная", "Аврора", "Белое", "Кровавая луна", "Космос", "Розовое"};
     public static final String[] BRAND_WHO = {"Только я", "Все игроки"};
     public static final String[] THEME_NAMES = {"Красный", "Малиновый", "Оранжевый", "Фиолетовый", "Голубой", "Зелёный", "Розовый", "Белый"};
     public static final int[] THEME_RGB = {0xE01818, 0xC8103C, 0xFF7A1E, 0xA23BFF, 0x22D3EE, 0x34D058, 0xFF5FA8, 0xF0F0F0};
@@ -78,6 +78,11 @@ public class PvpConfig {
     public int skyPreset = 0;
     public boolean hudModel = true;
     public boolean buffHud = true;
+    public boolean keyHud = true;
+    public boolean hitMarker = true;
+    public boolean killSound = true;
+    public boolean targetBox = true;
+    public boolean wingParticles = true;
 
     // Положение рук
     public boolean viewModel = false;

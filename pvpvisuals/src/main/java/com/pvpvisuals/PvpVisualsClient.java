@@ -28,6 +28,16 @@ public class PvpVisualsClient implements ClientModInitializer {
     public void onInitializeClient() {
         PvpConfig.load();
         Fx.init();
+        AltMove.init();
+
+        // обводка цели (проверяется глубина: сквозь стены не видно)
+        net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents.AFTER_ENTITIES.register(ctx -> {
+            if (!PvpConfig.INSTANCE.targetBox || ctx.consumers() == null || !State.targetVisible() || !State.target.isAlive()) return;
+            net.minecraft.util.math.Vec3d cam = ctx.camera().getPos();
+            net.minecraft.client.render.WorldRenderer.drawBox(ctx.matrixStack(),
+                    ctx.consumers().getBuffer(net.minecraft.client.render.RenderLayer.getLines()),
+                    State.target.getBoundingBox().offset(-cam.x, -cam.y, -cam.z), Ui.r(), Ui.g(), Ui.b(), 1f);
+        });
 
         openKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.pvpvisuals.open", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, "category.pvpvisuals"));
