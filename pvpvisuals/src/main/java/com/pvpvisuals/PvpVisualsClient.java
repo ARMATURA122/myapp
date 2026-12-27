@@ -31,6 +31,7 @@ public class PvpVisualsClient implements ClientModInitializer {
         AltMove.init();
         RustInventory.init();
         Totem.init();
+        KnifeMesh.init();
         LiveClouds.init();
 
         // обводка цели (проверяется глубина: сквозь стены не видно)
