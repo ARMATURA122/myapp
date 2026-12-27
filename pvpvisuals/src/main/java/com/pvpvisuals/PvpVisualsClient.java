@@ -56,8 +56,9 @@ public class PvpVisualsClient implements ClientModInitializer {
             State.tick(mc);
             EquipAnim.tick(mc);
             Tweaks.tick(mc);
+            Effects.cursedTick(mc);
             while (openKey.wasPressed()) {
-                mc.setScreen(new CatalogScreen(mc.currentScreen));
+                mc.setScreen(new ConfigScreen(mc.currentScreen));
             }
         });
 
@@ -81,7 +82,7 @@ public class PvpVisualsClient implements ClientModInitializer {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
                 dispatcher.register(ClientCommandManager.literal("pvpvisuals").executes(ctx -> {
                     MinecraftClient mc = MinecraftClient.getInstance();
-                    mc.send(() -> mc.setScreen(new CatalogScreen(null)));
+                    mc.send(() -> mc.setScreen(new ConfigScreen(null)));
                     return 1;
                 })));
     }

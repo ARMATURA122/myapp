@@ -44,6 +44,7 @@ public final class Effects {
         double y = e.getY() + e.getHeight() * 0.6;
         double z = e.getZ();
         if (c.hitBubble) Fx.bubble(x, y, z);
+        if (cursedInHand(MinecraftClient.getInstance())) blackFlash(w, x, y, z);
         if (c.hitStyle >= 5) {
             Fx.shapeBurst(c.hitStyle - 5, x, y, z, c.hitCount, c.hitSize / 100f);
             return;
@@ -108,6 +109,42 @@ public final class Effects {
             w.addParticle(fx,
                     p.getX() + Math.cos(a) * rad, p.getY() + r.nextDouble() * p.getHeight(), p.getZ() + Math.sin(a) * rad,
                     0, 0.06 + r.nextDouble() * 0.05, 0);
+        }
+    }
+
+    /** Держит ли игрок меч с моделью «Проклятый клинок» (индекс 4). */
+    private static boolean cursedInHand(MinecraftClient mc) {
+        if (mc.player == null) return false;
+        net.minecraft.item.Item item = mc.player.getMainHandStack().getItem();
+        net.minecraft.item.Item[] swords = {net.minecraft.item.Items.NETHERITE_SWORD, net.minecraft.item.Items.DIAMOND_SWORD,
+                net.minecraft.item.Items.IRON_SWORD, net.minecraft.item.Items.STONE_SWORD,
+                net.minecraft.item.Items.GOLDEN_SWORD, net.minecraft.item.Items.WOODEN_SWORD};
+        for (int i = 0; i < swords.length; i++) {
+            if (item == swords[i]) return PvpConfig.INSTANCE.swordModel[i] == 4;
+        }
+        return false;
+    }
+
+    /** Искры проклятой энергии у клинка. */
+    public static void cursedTick(MinecraftClient mc) {
+        if (mc.world == null || mc.isPaused() || !cursedInHand(mc)) return;
+        Random r = mc.world.getRandom();
+        double yaw = Math.toRadians(mc.player.getYaw());
+        net.minecraft.util.math.Vec3d p = mc.player.getEyePos()
+                .add(mc.player.getRotationVec(1f).multiply(1.0))
+                .add(-Math.cos(yaw) * 0.55, -0.35, -Math.sin(yaw) * 0.55);
+        mc.world.addParticle(dust(r.nextBoolean() ? 0x8A2BE2 : 0x3CD2FF, 0.35f),
+                p.x + (r.nextDouble() - 0.5) * 0.2, p.y + r.nextDouble() * 0.35, p.z + (r.nextDouble() - 0.5) * 0.2,
+                0, 0, 0);
+    }
+
+    /** Чёрная вспышка при ударе. */
+    private static void blackFlash(ClientWorld w, double x, double y, double z) {
+        Random r = w.getRandom();
+        for (int i = 0; i < 24; i++) {
+            double dx = r.nextDouble() - 0.5, dy = r.nextDouble() - 0.5, dz = r.nextDouble() - 0.5;
+            w.addParticle(dust(i % 3 == 0 ? 0xD0103A : 0x08040C, 1.2f), x + dx, y + dy, z + dz, dx, dy, dz);
+            if (i % 3 == 0) w.addParticle(ParticleTypes.ELECTRIC_SPARK, x, y, z, dx * 1.5, dy * 1.5, dz * 1.5);
         }
     }
 }

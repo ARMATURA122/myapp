@@ -22,7 +22,7 @@ public class ConfigScreen extends Screen {
     private static final Identifier[] SWORD_IMG = new Identifier[6];
     private static final Identifier[] AWP_IMG = new Identifier[4];
     private static final Identifier[] AK_IMG = new Identifier[4];
-    private static final String[] SWORD_NAMES = {"Меч Гатса", "Frostmourne", "Готический", "Изогнутый", "С цепью", "Багровый"};
+    private static final String[] SWORD_NAMES = {"Меч Гатса", "Frostmourne", "Готический", "Изогнутый", "Проклятый клинок", "Багровый"};
     private static final String[] AWP_NAMES = {"Genesis", "Белая", "Молния", "CS2"};
     private static final String[] AK_NAMES = {"Граффити", "Case Hardened", "Белый", "Rust"};
     private static final String[] VM_NAMES = {"Своё", "Ванильное", "Как на скрине", "Как в CS"};
