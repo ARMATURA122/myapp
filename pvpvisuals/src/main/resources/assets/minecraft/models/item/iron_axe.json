@@ -1,0 +1,1 @@
+{"parent": "minecraft:item/handheld", "textures": {"layer0": "minecraft:item/iron_axe"}, "overrides": [{"predicate": {"pvpvisuals:axe": 0.05}, "model": "pvpvisuals:item/axe_1"}, {"predicate": {"pvpvisuals:axe": 0.15}, "model": "pvpvisuals:item/axe_2"}]}

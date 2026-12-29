@@ -17,7 +17,8 @@ import java.util.List;
 
 /** Эффекты убийства: монолит из земли и серебряная статуя противника. */
 public final class KillFx {
-    public static final String[] NAMES = {"Нет", "Монолит", "Серебро", "Монолит + серебро"};
+    public static final String[] NAMES = {"Нет", "Монолит", "Серебро", "Монолит + серебро",
+            "Демонические клинки", "Затмение", "Кости", "Неон-сбой"};
     private static final long LIFE = 7000;
 
     private record Kill(Vec3d pos, Vec3d stone, float height, float width, float yaw, long time) {
@@ -57,6 +58,10 @@ public final class KillFx {
         for (Kill k : KILLS) {
             float t = (now - k.time) / 1000f;
             float end = Math.max(0f, t - (LIFE / 1000f - 1.2f)) / 1.2f;
+            if (style >= 4) {
+                extra(m, vc, k, cam, style, t, end);
+                continue;
+            }
             if ((style & 2) != 0) {
                 m.push();
                 m.translate(k.pos.x - cam.x, k.pos.y - cam.y - end * k.height, k.pos.z - cam.z);
@@ -93,6 +98,83 @@ public final class KillFx {
                 m.pop();
             }
         }
+    }
+
+    private static void extra(MatrixStack m, VertexConsumer vc, Kill k, Vec3d cam, int style, float t, float end) {
+        m.push();
+        m.translate(k.pos.x - cam.x, k.pos.y - cam.y - end * 2.5f, k.pos.z - cam.z);
+        MatrixStack.Entry e;
+        if (style == 4) {            // красные мечи падают с неба и втыкаются
+            for (int i = 0; i < 7; i++) {
+                float fall = Math.min(1f, Math.max(0f, (t - i * 0.12f) * 3f));
+                m.push();
+                double a = i * Math.PI * 2 / 7;
+                m.translate(Math.cos(a) * 1.1, (1 - fall) * 7, Math.sin(a) * 1.1);
+                m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees((float) (-a * 180 / Math.PI)));
+                m.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(12f));
+                e = m.peek();
+                box(e, vc, 0xE01828, -0.1f, 0f, -0.03f, 0.1f, 1.3f, 0.03f);
+                box(e, vc, 0xFF8080, -0.025f, 0.05f, -0.035f, 0.025f, 1.25f, 0.035f);
+                box(e, vc, 0x2A0A10, -0.3f, 1.3f, -0.07f, 0.3f, 1.4f, 0.07f);
+                box(e, vc, 0x140508, -0.05f, 1.4f, -0.05f, 0.05f, 1.8f, 0.05f);
+                m.pop();
+            }
+        } else if (style == 5) {     // чёрное солнце с кровавым кольцом
+            float grow = Math.min(1f, t / 1.5f) * (1f - end);
+            m.translate(0, 3.2, 0);
+            m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(t * 30f));
+            for (int i = 0; i < 40; i++) {
+                double a = i * Math.PI / 20;
+                m.push();
+                m.translate(Math.cos(a) * grow * 1.3, Math.sin(a) * grow * 1.3, 0);
+                box(m.peek(), vc, 0xC01018, -0.11f, -0.11f, -0.05f, 0.11f, 0.11f, 0.05f);
+                m.pop();
+            }
+            for (int i = -8; i <= 8; i++) {
+                float y = i / 8f, w = (float) Math.sqrt(1 - y * y * 0.98f);
+                e = m.peek();
+                box(e, vc, 0x050204, -w * grow * 1.15f, y * grow * 1.15f, -0.02f, w * grow * 1.15f,
+                        y * grow * 1.15f + 0.15f * grow, 0.02f);
+            }
+        } else if (style == 6) {     // кости из земли и синее сердце
+            for (int i = 0; i < 12; i++) {
+                double a = i * Math.PI / 6;
+                float up = Math.max(0f, Math.min(1f, (t - i * 0.07f) * 4f));
+                float h = (0.9f + (i % 3) * 0.35f) * up;
+                m.push();
+                m.translate(Math.cos(a) * 1.2, 0, Math.sin(a) * 1.2);
+                e = m.peek();
+                box(e, vc, 0xF0EEE4, -0.07f, 0f, -0.07f, 0.07f, h, 0.07f);
+                box(e, vc, 0xF0EEE4, -0.15f, h, -0.08f, -0.01f, h + 0.14f, 0.08f);
+                box(e, vc, 0xF0EEE4, 0.01f, h, -0.08f, 0.15f, h + 0.14f, 0.08f);
+                m.pop();
+            }
+            m.translate(0, 1.4 + Math.min(t, 3f) * 0.4, 0);
+            m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(t * 120f));
+            e = m.peek();
+            String[] heart = {".##.##.", "#######", "#######", ".#####.", "..###..", "...#..."};
+            for (int y = 0; y < heart.length; y++) {
+                for (int x = 0; x < 7; x++) {
+                    if (heart[y].charAt(x) == '#') {
+                        box(e, vc, 0x2050FF, (x - 3.5f) * 0.09f, (3 - y) * 0.09f, -0.05f, (x - 2.5f) * 0.09f,
+                                (4 - y) * 0.09f, 0.05f);
+                    }
+                }
+            }
+        } else {                     // цифровой сбой: силуэт рассыпается на кубики
+            java.util.Random r = new java.util.Random(k.time);
+            e = m.peek();
+            for (int i = 0; i < 90; i++) {
+                float x = (r.nextFloat() - 0.5f) * k.width, y = r.nextFloat() * k.height;
+                float z = (r.nextFloat() - 0.5f) * k.width, s = 0.04f + r.nextFloat() * 0.06f;
+                float spread = 1f + t * t * 0.35f * r.nextFloat();
+                float jitter = r.nextInt(5) == (int) (t * 14) % 5 ? 0.18f : 0f;
+                float px = x * spread + jitter, py = y + t * r.nextFloat() * 0.6f, pz = z * spread;
+                box(e, vc, i % 3 == 0 ? 0xFF2090 : i % 3 == 1 ? 0x20F0FF : 0xF8F020, px - s, py - s, pz - s,
+                        px + s, py + s, pz + s);
+            }
+        }
+        m.pop();
     }
 
     private static int mix(int a, int b, float k) {

@@ -31,6 +31,15 @@ public class PvpVisualsClient implements ClientModInitializer {
         AltMove.init();
         RustInventory.init();
         Totem.init();
+        Music.init();
+        for (net.minecraft.item.Item axeItem : new net.minecraft.item.Item[]{net.minecraft.item.Items.NETHERITE_AXE,
+                net.minecraft.item.Items.DIAMOND_AXE, net.minecraft.item.Items.IRON_AXE, net.minecraft.item.Items.STONE_AXE,
+                net.minecraft.item.Items.GOLDEN_AXE, net.minecraft.item.Items.WOODEN_AXE}) {
+            net.minecraft.client.item.ModelPredicateProviderRegistry.register(axeItem,
+                    new net.minecraft.util.Identifier("pvpvisuals", "axe"),
+                    (stack, world, entity, seed) -> PvpConfig.INSTANCE.axeModel * 0.1f);
+        }
+        Menus.init();
         KillFx.init();
         KnifeMesh.init();
         LiveClouds.init();
@@ -74,6 +83,7 @@ public class PvpVisualsClient implements ClientModInitializer {
             Effects.cursedTick(mc);
             HitColor.tick(mc);
             Ambience.tick(mc);
+            MiniMap.track(mc);
             if (PvpConfig.INSTANCE.rustPause && mc.world != null
                     && mc.currentScreen instanceof net.minecraft.client.gui.screen.GameMenuScreen
                     && !net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(mc.currentScreen).isEmpty()) {

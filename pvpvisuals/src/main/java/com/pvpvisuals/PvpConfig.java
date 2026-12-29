@@ -82,10 +82,16 @@ public class PvpConfig {
     public boolean cardMenu = true;
     public boolean rustUi = true;
     public boolean rustBars = true;
+    public boolean miniMap = true;
+    public boolean homeSet = false;
+    public int homeX = 0, homeZ = 0;
     public boolean rustPause = true;
     public boolean liveClouds = true;
     public int hat = 0;
+    public int themeHue = 0;
     public int killStyle = 3;
+    public int axeModel = 0;
+    public boolean customTitle = true;
     public boolean spirits = true;
     public int ambience = 0;
     public int layoutVersion = 0;
@@ -231,8 +237,8 @@ public class PvpConfig {
         uiDim = cl(uiDim, 0, 80);
         gunFlip = cl(gunFlip, 0, 3);
         wings = cl(wings, 0, 4);
-        awpSkin = cl(awpSkin, 0, 3);
-        akSkin = cl(akSkin, 0, 3);
+        awpSkin = cl(awpSkin, 0, 7);
+        akSkin = cl(akSkin, 0, 7);
         if (layoutVersion < 1) {
             layoutVersion = 1;
             statsX = 1;

@@ -13,7 +13,7 @@ import net.minecraft.text.Text;
 
 /** Меню паузы в стиле Rust: крупный список слева. */
 public class RustPauseScreen extends Screen {
-    private static final String[] ITEMS = {"СЕССИЯ", "ИГРАТЬ", "ВИЗУАЛЫ", "НАСТРОЙКИ", "ДОСТИЖЕНИЯ",
+    private static final String[] ITEMS = {"СЕССИЯ", "ОВЕРЛЕЙ", "ВИЗУАЛЫ", "НАСТРОЙКИ", "ДОСТИЖЕНИЯ",
             "СТАТИСТИКА", "ОТКРЫТЬ ДЛЯ СЕТИ", "ВЫЙТИ"};
     private final float[] slide = new float[ITEMS.length];
     private final long opened = System.currentTimeMillis();
@@ -59,7 +59,8 @@ public class RustPauseScreen extends Screen {
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
         switch (at(mx, my)) {
-            case 0, 1 -> close();
+            case 0 -> close();
+            case 1 -> client.setScreen(new OverlayScreen(this));
             case 2 -> client.setScreen(new ConfigScreen(this));
             case 3 -> client.setScreen(new OptionsScreen(this, client.options));
             case 4 -> client.setScreen(new AdvancementsScreen(client.player.networkHandler.getAdvancementHandler()));

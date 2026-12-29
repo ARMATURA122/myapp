@@ -15,6 +15,8 @@ public final class KnifeAnim {
     private static long drawStart, inspectStart, lastSwingAt;
     private static float lastSwing;
     private static boolean leftCut;
+    /** Насколько сложены рукояти бабочки: 0 открыта, 1 закрыта. */
+    public static float topClosed, bottomClosed;
 
     private KnifeAnim() {
     }
@@ -63,18 +65,29 @@ public final class KnifeAnim {
             inspectStart = now;
         }
 
+        float db = progress(drawStart, 900f);
+        bottomClosed = db >= 1f ? 0f : Math.max(0f, 1f - ease(MathHelper.clamp(db / 0.45f, 0f, 1f))
+                + (db > 0.45f ? (float) Math.sin((db - 0.45f) / 0.55f * Math.PI * 2) * 0.25f * (1f - db) : 0f));
+        topClosed = db >= 1f ? 0f : 1f - ease(MathHelper.clamp((db - 0.35f) / 0.55f, 0f, 1f));
+        float ib = progress(inspectStart, 2000f);
+        if (ib > 0.3f && ib < 0.75f) {
+            float q = (float) Math.sin((ib - 0.3f) / 0.45f * Math.PI);
+            bottomClosed = q;
+            topClosed = q * q * 0.6f;
+        }
+
         float side = p.getMainArm() == net.minecraft.util.Arm.RIGHT ? 1f : -1f;
         float px = 0.56f * side, py = -0.42f, pz = -0.72f;
         m.translate(px, py, pz);
 
-        float d = progress(drawStart, k == 0 ? 650f : k == 1 ? 800f : 550f);
+        float d = progress(drawStart, k == 0 ? 650f : k == 1 ? 900f : 550f);
         if (d < 1f) {
             float left = 1f - ease(d);
             m.translate(0f, -0.55f * left, 0f);
             if (k == 0) {                 // керамбит крутится на кольце
                 m.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * 720f * left));
             } else if (k == 1) {          // бабочка раскрывается перекатами
-                m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * 540f * left));
+                m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * 90f * left));
                 m.multiply(RotationAxis.POSITIVE_Z.rotationDegrees((float) Math.sin(d * Math.PI * 4) * 55f * (1f - d)));
             } else {                      // M9 подбрасывается
                 m.translate(0f, (float) Math.sin(d * Math.PI) * 0.22f, 0f);

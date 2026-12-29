@@ -74,6 +74,7 @@ public final class Hud {
             // персонаж повторяет бег и удары игрока
             net.minecraft.client.gui.screen.ingame.InventoryScreen.drawEntity(g, sw - 98, sh / 2 + 34, 26, 0f, 0f, p);
         }
+        if (c.miniMap) MiniMap.render(g, mc, p, sw - MiniMap.SIZE - 6, 6);
         if (c.buffHud) drawBuffs(g, mc, p, sw);
         if (c.rustBars && !p.isCreative() && !p.isSpectator()) RustInventory.bars(g, sw - 156, sh - 46);
         if (c.keyHud) drawKeys(g, mc, sw - 70, sh / 2 - 10);
@@ -92,7 +93,7 @@ public final class Hud {
     }
 
     private static void drawBuffs(DrawContext g, MinecraftClient mc, ClientPlayerEntity p, int sw) {
-        int y = 40;
+        int y = PvpConfig.INSTANCE.miniMap ? MiniMap.SIZE + 24 : 40;
         for (net.minecraft.entity.effect.StatusEffectInstance e : p.getStatusEffects()) {
             int sec = e.getDuration() / 20;
             String time = e.isInfinite() ? "∞" : String.format("%d:%02d", sec / 60, sec % 60);

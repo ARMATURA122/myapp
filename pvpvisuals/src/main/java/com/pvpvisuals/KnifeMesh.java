@@ -20,6 +20,9 @@ public final class KnifeMesh {
     private static final String[] NAMES = {"karambit", "butterfly", "m9"};
     private static final float[][][] MESH = new float[3][][];
 
+    private static final float[][] PIVOT = {
+            {0.7259f, 0.6051f, 0.5009f}, {0.6963f, 0.7422f, 0.4997f}};
+
     private KnifeMesh() {
     }
 
@@ -49,9 +52,17 @@ public final class KnifeMesh {
             BuiltinItemRendererRegistry.INSTANCE.register(swords[s], (stack, mode, matrices, vcp, light, overlay) -> {
                 int k = PvpConfig.INSTANCE.swordModel[sword] - 6;
                 if (k < 0 || k > 2) return;
-                MatrixStack.Entry e = matrices.peek();
                 int parts = k == 1 ? 3 : 1;
                 for (int t = 0; t < parts; t++) {
+                    matrices.push();
+                    if (k == 1 && t > 0 && mode.isFirstPerson()) {
+                        float[] c = PIVOT[t - 1];
+                        float angle = t == 1 ? 165f * KnifeAnim.topClosed : -165f * KnifeAnim.bottomClosed;
+                        matrices.translate(c[0], c[1], c[2]);
+                        matrices.multiply(net.minecraft.util.math.RotationAxis.POSITIVE_Z.rotationDegrees(angle));
+                        matrices.translate(-c[0], -c[1], -c[2]);
+                    }
+                    MatrixStack.Entry e = matrices.peek();
                     VertexConsumer vc = vcp.getBuffer(RenderLayer.getEntityCutoutNoCull(
                             new Identifier("pvpvisuals", "textures/knife/" + NAMES[k] + "_" + t + ".png")));
                     for (float[] f : MESH[k]) {
@@ -62,6 +73,7 @@ public final class KnifeMesh {
                                     .normal(e.getNormalMatrix(), f[1], f[2], f[3]).next();
                         }
                     }
+                    matrices.pop();
                 }
             });
         }

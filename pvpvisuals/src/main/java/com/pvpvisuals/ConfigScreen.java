@@ -20,18 +20,18 @@ public class ConfigScreen extends Screen {
     private static final Identifier[] BG = new Identifier[FRAMES];
     private static final Identifier[] PREV = new Identifier[10];
     private static final Identifier[] SWORD_IMG = new Identifier[9];
-    private static final Identifier[] AWP_IMG = new Identifier[4];
-    private static final Identifier[] AK_IMG = new Identifier[4];
+    private static final Identifier[] AWP_IMG = new Identifier[8];
+    private static final Identifier[] AK_IMG = new Identifier[8];
     private static final String[] SWORD_NAMES = {"Меч Гатса", "Frostmourne", "Готический", "Изогнутый", "Проклятый клинок", "Багровый", "Керамбит", "Бабочка", "Штык M9"};
-    private static final String[] AWP_NAMES = {"Genesis", "Белая", "Молния", "CS2"};
-    private static final String[] AK_NAMES = {"Граффити", "Case Hardened", "Белый", "Rust"};
+    private static final String[] AWP_NAMES = {"Genesis", "Белая", "Молния", "CS2", "Неон", "Лава", "Камуфляж", "Золото"};
+    private static final String[] AK_NAMES = {"Граффити", "Case Hardened", "Белый", "Rust", "Неон", "Лава", "Камуфляж", "Золото"};
     private static final String[] VM_NAMES = {"Своё", "Ванильное", "Как на скрине", "Как в CS"};
 
     static {
         for (int i = 0; i < FRAMES; i++) BG[i] = new Identifier("pvpvisuals", "textures/gui/bg/f" + i + ".png");
         for (int i = 1; i < PREV.length; i++) PREV[i] = new Identifier("pvpvisuals", "textures/sky/prev" + i + ".png");
         for (int i = 0; i < 9; i++) SWORD_IMG[i] = new Identifier("pvpvisuals", "textures/gui/models/sword_" + i + ".png");
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 8; i++) {
             AWP_IMG[i] = new Identifier("pvpvisuals", "textures/gui/models/awp_" + i + ".png");
             AK_IMG[i] = new Identifier("pvpvisuals", "textures/gui/models/ak_" + i + ".png");
         }
@@ -339,6 +339,7 @@ public class ConfigScreen extends Screen {
         mod(p, "Время зелий", () -> c.buffHud, v -> c.buffHud = v);
         mod(p, "Клавиши и CPS", () -> c.keyHud, v -> c.keyHud = v);
         mod(p, "Полоски как в Rust", () -> c.rustBars, v -> c.rustBars = v);
+        mod(p, "Мини-карта", () -> c.miniMap, v -> c.miniMap = v);
         mod(p, "Числа урона", () -> c.damageNumbers, v -> c.damageNumbers = v);
         Module lay = mod(p, "Макет HUD", null, null);
         lay.sets.add(new OSlider("Масштаб %", 50, 200, () -> c.hudScale, v -> c.hudScale = v));
@@ -419,6 +420,7 @@ public class ConfigScreen extends Screen {
             mod(p, swordItems[i], null, null).sets.add(new OModels(swordItems[i], SWORD_IMG, SWORD_NAMES, true,
                     () -> c.swordModel[idx], v -> c.swordModel[idx] = v));
         }
+        mod(p, "Гардероб", null, null).sets.add(new OAction("Открыть", () -> client.setScreen(new WardrobeScreen(this))));
         mod(p, "Свой тотем", null, null).sets.add(new OAction("Нарисовать", () -> client.setScreen(new TotemEditorScreen(this))));
         mod(p, "Арбалет (AWP)", null, null).sets.add(new OModels("AWP", AWP_IMG, AWP_NAMES, false, () -> c.awpSkin, v -> c.awpSkin = v));
         mod(p, "Лук (AK-47)", null, null).sets.add(new OModels("AK", AK_IMG, AK_NAMES, false, () -> c.akSkin, v -> c.akSkin = v));
@@ -457,6 +459,7 @@ public class ConfigScreen extends Screen {
         th.sets.add(new OToggle("Цвет на гифке", () -> c.tintGif, v -> c.tintGif = v));
         Module ui = mod(p, "Интерфейс", null, null);
         ui.sets.add(new OToggle("Инвентарь как в Rust", () -> c.rustUi, v -> c.rustUi = v));
+        ui.sets.add(new OToggle("Своё главное меню", () -> c.customTitle, v -> c.customTitle = v));
         ui.sets.add(new OToggle("Пауза как в Rust", () -> c.rustPause, v -> c.rustPause = v));
         ui.sets.add(new OToggle("Меню-карточки", () -> c.cardMenu, v -> c.cardMenu = v));
         ui.sets.add(new OToggle("Чёрно-белый", () -> c.uiMono, v -> c.uiMono = v));
