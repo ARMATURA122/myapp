@@ -14,7 +14,7 @@ import net.minecraft.client.util.math.MatrixStack;
 public class CapePetRenderer extends FeatureRenderer<AbstractClientPlayerEntity, PlayerEntityModel<AbstractClientPlayerEntity>> {
     public static final String[] CAPES = {"Нет", "Проклятый", "Кровавый", "Ледяной", "Золотой"};
     public static final String[] PETS = {"Нет", "Дух", "Слизень", "Огонёк"};
-    public static final String[] HATS = {"Нет", "Нимб", "Рога", "Корона", "Кошачьи уши"};
+    public static final String[] HATS = {"Нет", "Нимб", "Рога", "Корона", "Кошачьи уши", "Противогаз"};
     private static final int[][] CAPE_RGB = {{0, 0}, {0x2A0A4A, 0x9B30FF}, {0x3A0508, 0xC0101C}, {0x0A3A5A, 0x78DCFF}, {0x6A4A00, 0xFFD23F}};
     private static final int[] PET_RGB = {0, 0xC8E8FF, 0x6BD65A, 0xFF8A20};
 
@@ -53,7 +53,13 @@ public class CapePetRenderer extends FeatureRenderer<AbstractClientPlayerEntity,
             m.push();
             getContextModel().head.rotate(m);
             MatrixStack.Entry e = m.peek();
-            if (c.hat == 1) {
+            if (c.hat == 5) {
+                for (int i = 0; i < 2; i++) {
+                    KnifeMesh.part(m, vcp, "gasmask", i, light, net.minecraft.client.render.OverlayTexture.DEFAULT_UV);
+                }
+                // маска сменила текстуру: берём буфер заново
+                vc = vcp.getBuffer(RenderLayer.getEntityCutoutNoCull(Fx.WHITE));
+            } else if (c.hat == 1) {
                 float y = -0.72f + (float) Math.sin(t * 0.1f) * 0.02f;
                 for (int i = 0; i < 24; i++) {
                     double a = (i + t * 0.05) * Math.PI / 12;

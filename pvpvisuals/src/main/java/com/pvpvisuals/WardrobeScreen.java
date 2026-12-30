@@ -10,8 +10,8 @@ import net.minecraft.util.Identifier;
 /** Гардероб: выбираешь карточку и сразу видишь результат. */
 public class WardrobeScreen extends TileScreen {
     private static final String[] CATS = {"Ножи и мечи", "Топоры", "Головные", "Плащи", "Питомцы", "Убийство", "Калаш", "AWP", "Тотем"};
-    private static final String[] GUNS = {"Скин 1", "Скин 2", "Скин 3", "Скин 4", "Неон", "Лава", "Камуфляж", "Золото"};
-    private static final String[] AXES = {"Обычный", "Лесной", "Тактический"};
+    private static final String[] GUNS = {"Скин 1", "Скин 2", "Скин 3", "Скин 4", "Неон", "Лава", "Камуфляж", "Золото", "Metro"};
+    private static final String[] AXES = {"Обычный", "Томагавк", "Спасатель"};
     private final Screen parent;
     private int cat = 0;
 
@@ -22,7 +22,7 @@ public class WardrobeScreen extends TileScreen {
 
     private String[] names() {
         return switch (cat) {
-            case 0 -> new String[]{"Меч 1", "Меч 2", "Меч 3", "Меч 4", "Меч 5", "Меч 6", "Керамбит", "Бабочка", "M9"};
+            case 0 -> new String[]{"Меч 1", "Меч 2", "Меч 3", "Меч 4", "Меч 5", "Меч 6", "Керамбит", "Бабочка", "M9", "Мятежник", "Ямато"};
             case 1 -> AXES;
             case 2 -> CapePetRenderer.HATS;
             case 3 -> CapePetRenderer.CAPES;

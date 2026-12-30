@@ -19,19 +19,19 @@ public class ConfigScreen extends Screen {
     private static final int FRAMES = 25, BG_W = 440, BG_H = 181;
     private static final Identifier[] BG = new Identifier[FRAMES];
     private static final Identifier[] PREV = new Identifier[10];
-    private static final Identifier[] SWORD_IMG = new Identifier[9];
-    private static final Identifier[] AWP_IMG = new Identifier[8];
-    private static final Identifier[] AK_IMG = new Identifier[8];
-    private static final String[] SWORD_NAMES = {"Меч Гатса", "Frostmourne", "Готический", "Изогнутый", "Проклятый клинок", "Багровый", "Керамбит", "Бабочка", "Штык M9"};
-    private static final String[] AWP_NAMES = {"Genesis", "Белая", "Молния", "CS2", "Неон", "Лава", "Камуфляж", "Золото"};
-    private static final String[] AK_NAMES = {"Граффити", "Case Hardened", "Белый", "Rust", "Неон", "Лава", "Камуфляж", "Золото"};
+    private static final Identifier[] SWORD_IMG = new Identifier[11];
+    private static final Identifier[] AWP_IMG = new Identifier[9];
+    private static final Identifier[] AK_IMG = new Identifier[9];
+    private static final String[] SWORD_NAMES = {"Меч Гатса", "Frostmourne", "Готический", "Изогнутый", "Проклятый клинок", "Багровый", "Керамбит", "Бабочка", "Штык M9", "Мятежник", "Ямато"};
+    private static final String[] AWP_NAMES = {"Genesis", "Белая", "Молния", "CS2", "Неон", "Лава", "Камуфляж", "Золото", "Из Metro"};
+    private static final String[] AK_NAMES = {"Граффити", "Case Hardened", "Белый", "Rust", "Неон", "Лава", "Камуфляж", "Золото", "Из Metro"};
     private static final String[] VM_NAMES = {"Своё", "Ванильное", "Как на скрине", "Как в CS"};
 
     static {
         for (int i = 0; i < FRAMES; i++) BG[i] = new Identifier("pvpvisuals", "textures/gui/bg/f" + i + ".png");
         for (int i = 1; i < PREV.length; i++) PREV[i] = new Identifier("pvpvisuals", "textures/sky/prev" + i + ".png");
-        for (int i = 0; i < 9; i++) SWORD_IMG[i] = new Identifier("pvpvisuals", "textures/gui/models/sword_" + i + ".png");
-        for (int i = 0; i < 8; i++) {
+        for (int i = 0; i < 11; i++) SWORD_IMG[i] = new Identifier("pvpvisuals", "textures/gui/models/sword_" + i + ".png");
+        for (int i = 0; i < 9; i++) {
             AWP_IMG[i] = new Identifier("pvpvisuals", "textures/gui/models/awp_" + i + ".png");
             AK_IMG[i] = new Identifier("pvpvisuals", "textures/gui/models/ak_" + i + ".png");
         }

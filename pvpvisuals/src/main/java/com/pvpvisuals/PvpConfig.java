@@ -237,8 +237,8 @@ public class PvpConfig {
         uiDim = cl(uiDim, 0, 80);
         gunFlip = cl(gunFlip, 0, 3);
         wings = cl(wings, 0, 4);
-        awpSkin = cl(awpSkin, 0, 7);
-        akSkin = cl(akSkin, 0, 7);
+        awpSkin = cl(awpSkin, 0, 8);
+        akSkin = cl(akSkin, 0, 8);
         if (layoutVersion < 1) {
             layoutVersion = 1;
             statsX = 1;
@@ -250,7 +250,7 @@ public class PvpConfig {
             gunFlip = 0;
         }
         if (swordModel == null || swordModel.length != 6) swordModel = new int[]{0, 1, 2, 3, 4, 5};
-        for (int i = 0; i < 6; i++) swordModel[i] = cl(swordModel[i], 0, 8);
+        for (int i = 0; i < 6; i++) swordModel[i] = cl(swordModel[i], 0, 10);
         zoomFov = cl(zoomFov, 30, 70);
         timeHour = cl(timeHour, 0, 23);
         skyPreset = cl(skyPreset, 0, SKY_NAMES.length - 1);

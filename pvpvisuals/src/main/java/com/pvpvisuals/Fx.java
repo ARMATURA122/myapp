@@ -47,13 +47,13 @@ public final class Fx {
     private static final Random RND = new Random();
 
     // порядок = EquipAnim.Kind: GUTS, ARTHAS, FLIP, DRAW, SPIN, PULSE
-    private static final String[] NAMES = {"netherite", "diamond", "iron", "stone", "golden", "wooden", "karambit", "butterfly", "m9"};
-    private static final Identifier[] TEX = new Identifier[9];
+    private static final String[] NAMES = {"netherite", "diamond", "iron", "stone", "golden", "wooden", "karambit", "butterfly", "m9", "rebellion", "yamato"};
+    private static final Identifier[] TEX = new Identifier[11];
     private static final float[][][] MODELS = SwordModels.MODELS;
     private static final float[] LEN = SwordModels.LEN;
 
     static {
-        for (int i = 0; i < 9; i++) TEX[i] = new Identifier("pvpvisuals", "textures/item/" + NAMES[i] + "_3d.png");
+        for (int i = 0; i < 11; i++) TEX[i] = new Identifier("pvpvisuals", "textures/item/" + NAMES[i] + "_3d.png");
     }
 
     private static final class Part {
