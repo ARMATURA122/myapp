@@ -19,7 +19,7 @@ public class OverlayScreen extends TileScreen {
     protected void init() {
         buttons.clear();
         String[] names = {"Гардероб", "Визуалы", "Поиск Google", "YouTube", "Вики Minecraft",
-                PvpConfig.INSTANCE.homeSet ? "Убрать метку базы" : "Отметить базу", "Музыка", "Закрыть"};
+                PvpConfig.INSTANCE.homeSet ? "Убрать метку базы" : "Отметить базу", "Музыка", "Фоторежим", "Закрыть"};
         Runnable[] runs = {
                 () -> client.setScreen(new WardrobeScreen(this)),
                 () -> client.setScreen(new ConfigScreen(this)),
@@ -39,11 +39,12 @@ public class OverlayScreen extends TileScreen {
                     clearAndInit();
                 },
                 () -> client.setScreen(new MusicScreen(this)),
+                () -> client.setScreen(new PhotoScreen()),
                 this::close};
         int w = Math.min(120, width / 3 - 8);
         for (int i = 0; i < names.length; i++) {
             buttons.add(new Btn(names[i], width / 2 - (w * 3 + 12) / 2 + (i % 3) * (w + 6),
-                    height - 78 + (i / 3) * 24, w, 20, runs[i]));
+                    height - 102 + (i / 3) * 24, w, 20, runs[i]));
         }
     }
 

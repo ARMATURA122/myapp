@@ -75,6 +75,21 @@ public final class Hud {
             net.minecraft.client.gui.screen.ingame.InventoryScreen.drawEntity(g, sw - 98, sh / 2 + 34, 26, 0f, 0f, p);
         }
         if (c.miniMap) MiniMap.render(g, mc, p, 6, 68);
+        if (c.hat == 5 && c.maskView && mc.options.getPerspective().isFirstPerson()) {
+            // стёкла противогаза: тёмные края и рамка посередине
+            for (int i = 0; i < 30; i++) {
+                int a = (30 - i) * 8 << 24;
+                g.fill(0, i * 2, sw, i * 2 + 2, a);
+                g.fill(0, sh - i * 2 - 2, sw, sh - i * 2, a);
+                g.fill(i * 3, 0, i * 3 + 3, sh, a);
+                g.fill(sw - i * 3 - 3, 0, sw - i * 3, sh, a);
+            }
+        }
+        if (Ambience.anomaly >= 0) {
+            String det = "Аномалия: " + (int) Ambience.anomaly + " м";
+            g.drawText(mc.textRenderer, Ui.t(det), sw / 2 - mc.textRenderer.getWidth(Ui.t(det)) / 2, 8,
+                    Ambience.anomaly < 5 ? 0xFFFF4040 : 0xFF80FF60, true);
+        }
         if (c.buffHud) drawBuffs(g, mc, p, sw);
         if (c.rustBars && !p.isCreative() && !p.isSpectator()) RustInventory.bars(g, sw - 156, sh - 46);
         if (c.keyHud) drawKeys(g, mc, sw - 70, sh / 2 - 10);

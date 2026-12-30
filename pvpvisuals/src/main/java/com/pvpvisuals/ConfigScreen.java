@@ -429,6 +429,7 @@ public class ConfigScreen extends Screen {
         p = new Panel("Мир", 5);
         mod(p, "Низкий огонь", () -> c.lowFire, v -> c.lowFire = v);
         mod(p, "Низкий щит", () -> c.lowShield, v -> c.lowShield = v);
+        mod(p, "Вид из противогаза", () -> c.maskView, v -> c.maskView = v);
         mod(p, "Живые облака", () -> c.liveClouds, v -> c.liveClouds = v);
         mod(p, "Атмосфера", null, null).sets.add(new OCycle("Сезон", Ambience.NAMES, () -> c.ambience, v -> c.ambience = v));
         mod(p, "Fullbright", () -> c.fullbright, v -> c.fullbright = v);

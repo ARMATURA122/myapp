@@ -11,7 +11,8 @@
     "RustSlotMixin",
     "SlotAccessor",
     "RustInventoryMixin",
-    "StatusBarsMixin"
+    "StatusBarsMixin",
+    "PoseMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -83,6 +83,7 @@ public class PvpConfig {
     public boolean rustUi = true;
     public boolean rustBars = true;
     public boolean miniMap = true;
+    public boolean maskView = true;
     public boolean homeSet = false;
     public int homeX = 0, homeZ = 0;
     public boolean rustPause = true;

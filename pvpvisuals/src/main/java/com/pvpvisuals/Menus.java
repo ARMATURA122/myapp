@@ -17,7 +17,12 @@ public final class Menus {
     public static void init() {
         KeyBinding overlay = KeyBindingHelper.registerKeyBinding(
                 new KeyBinding("Оверлей", GLFW.GLFW_KEY_F8, "PvP Visuals"));
+        KeyBinding photo = KeyBindingHelper.registerKeyBinding(
+                new KeyBinding("Фоторежим", GLFW.GLFW_KEY_F9, "PvP Visuals"));
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            while (photo.wasPressed()) {
+                if (mc.currentScreen == null) mc.setScreen(new PhotoScreen());
+            }
             if (PvpConfig.INSTANCE.customTitle && !vanillaOnce && mc.world == null && mc.getOverlay() == null
                     && mc.currentScreen != null && mc.currentScreen.getClass() == TitleScreen.class) {
                 mc.setScreen(new MainMenuScreen());
