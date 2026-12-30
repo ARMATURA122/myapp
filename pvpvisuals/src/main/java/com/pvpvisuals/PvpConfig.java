@@ -249,6 +249,12 @@ public class PvpConfig {
             gunPitch = 0;
             gunFlip = 0;
         }
+        if (layoutVersion < 3) {
+            layoutVersion = 3;
+            gunArm = true;
+            keyHud = false;
+            hudModel = false;
+        }
         if (swordModel == null || swordModel.length != 6) swordModel = new int[]{0, 1, 2, 3, 4, 5};
         for (int i = 0; i < 6; i++) swordModel[i] = cl(swordModel[i], 0, 10);
         zoomFov = cl(zoomFov, 30, 70);

@@ -652,6 +652,60 @@ public class ConfigScreen extends Screen {
         return 1f - (1f - k) * (1f - k) * (1f - k);
     }
 
+    /** Значок для пункта меню по его названию. */
+    private static net.minecraft.item.Item iconFor(String name) {
+        if (name.equals("HUD") || name.toLowerCase().contains("hud")) return net.minecraft.item.Items.PAINTING;
+        if (name.equals("Удар") || name.toLowerCase().contains("удар")) return net.minecraft.item.Items.IRON_SWORD;
+        if (name.equals("Метка") || name.toLowerCase().contains("метка")) return net.minecraft.item.Items.ENDER_EYE;
+        if (name.equals("Оружие") || name.toLowerCase().contains("оружие")) return net.minecraft.item.Items.CROSSBOW;
+        if (name.equals("Модели") || name.toLowerCase().contains("модели")) return net.minecraft.item.Items.ARMOR_STAND;
+        if (name.equals("Мир") || name.toLowerCase().contains("мир")) return net.minecraft.item.Items.GRASS_BLOCK;
+        if (name.equals("Тема") || name.toLowerCase().contains("тема")) return net.minecraft.item.Items.PINK_DYE;
+        if (name.equals("HP") || name.toLowerCase().contains("hp")) return net.minecraft.item.Items.GLISTERING_MELON_SLICE;
+        if (name.equals("Броня") || name.toLowerCase().contains("броня")) return net.minecraft.item.Items.IRON_CHESTPLATE;
+        if (name.equals("Статистика") || name.toLowerCase().contains("статистика")) return net.minecraft.item.Items.BOOK;
+        if (name.equals("Инфо") || name.toLowerCase().contains("инфо")) return net.minecraft.item.Items.PAPER;
+        if (name.equals("модель") || name.toLowerCase().contains("модель")) return net.minecraft.item.Items.PLAYER_HEAD;
+        if (name.equals("зелий") || name.toLowerCase().contains("зелий")) return net.minecraft.item.Items.POTION;
+        if (name.equals("Клавиши") || name.toLowerCase().contains("клавиши")) return net.minecraft.item.Items.STONE_BUTTON;
+        if (name.equals("Rust") || name.toLowerCase().contains("rust")) return net.minecraft.item.Items.REDSTONE;
+        if (name.equals("карта") || name.toLowerCase().contains("карта")) return net.minecraft.item.Items.FILLED_MAP;
+        if (name.equals("Числа") || name.toLowerCase().contains("числа")) return net.minecraft.item.Items.NAME_TAG;
+        if (name.equals("Макет") || name.toLowerCase().contains("макет")) return net.minecraft.item.Items.ITEM_FRAME;
+        if (name.equals("Частицы") || name.toLowerCase().contains("частицы")) return net.minecraft.item.Items.BLAZE_POWDER;
+        if (name.equals("убийств") || name.toLowerCase().contains("убийств")) return net.minecraft.item.Items.WITHER_SKELETON_SKULL;
+        if (name.equals("Монолит") || name.toLowerCase().contains("монолит")) return net.minecraft.item.Items.OBSIDIAN;
+        if (name.equals("Вспышка") || name.toLowerCase().contains("вспышка")) return net.minecraft.item.Items.GLOWSTONE_DUST;
+        if (name.equals("Цвет") || name.toLowerCase().contains("цвет")) return net.minecraft.item.Items.RED_DYE;
+        if (name.equals("Звук") || name.toLowerCase().contains("звук")) return net.minecraft.item.Items.NOTE_BLOCK;
+        if (name.equals("попадания") || name.toLowerCase().contains("попадания")) return net.minecraft.item.Items.TARGET;
+        if (name.equals("Крыл") || name.toLowerCase().contains("крыл")) return net.minecraft.item.Items.ELYTRA;
+        if (name.equals("Плащ") || name.toLowerCase().contains("плащ")) return net.minecraft.item.Items.RED_BANNER;
+        if (name.equals("Питомец") || name.toLowerCase().contains("питомец")) return net.minecraft.item.Items.SLIME_BALL;
+        if (name.equals("голову") || name.toLowerCase().contains("голову")) return net.minecraft.item.Items.GOLDEN_HELMET;
+        if (name.equals("Круг") || name.toLowerCase().contains("круг")) return net.minecraft.item.Items.HEART_OF_THE_SEA;
+        if (name.equals("цели") || name.toLowerCase().contains("цели")) return net.minecraft.item.Items.SPYGLASS;
+        if (name.equals("Аура") || name.toLowerCase().contains("аура")) return net.minecraft.item.Items.NETHER_STAR;
+        if (name.equals("Анимац") || name.toLowerCase().contains("анимац")) return net.minecraft.item.Items.FEATHER;
+        if (name.equals("спиной") || name.toLowerCase().contains("спиной")) return net.minecraft.item.Items.SHIELD;
+        if (name.equals("Перезаряд") || name.toLowerCase().contains("перезаряд")) return net.minecraft.item.Items.ARROW;
+        if (name.equals("Винтовки") || name.toLowerCase().contains("винтовки")) return net.minecraft.item.Items.BOW;
+        if (name.equals("Арбалет") || name.toLowerCase().contains("арбалет")) return net.minecraft.item.Items.CROSSBOW;
+        if (name.equals("Лук") || name.toLowerCase().contains("лук")) return net.minecraft.item.Items.BOW;
+        if (name.equals("меч") || name.toLowerCase().contains("меч")) return net.minecraft.item.Items.NETHERITE_SWORD;
+        if (name.equals("тотем") || name.toLowerCase().contains("тотем")) return net.minecraft.item.Items.TOTEM_OF_UNDYING;
+        if (name.equals("Гардероб") || name.toLowerCase().contains("гардероб")) return net.minecraft.item.Items.CHEST;
+        if (name.equals("облака") || name.toLowerCase().contains("облака")) return net.minecraft.item.Items.WHITE_WOOL;
+        if (name.equals("Атмосфера") || name.toLowerCase().contains("атмосфера")) return net.minecraft.item.Items.SNOWBALL;
+        if (name.equals("огонь") || name.toLowerCase().contains("огонь")) return net.minecraft.item.Items.FLINT_AND_STEEL;
+        if (name.equals("щит") || name.toLowerCase().contains("щит")) return net.minecraft.item.Items.SHIELD;
+        if (name.equals("Небо") || name.toLowerCase().contains("небо")) return net.minecraft.item.Items.BLUE_STAINED_GLASS;
+        if (name.equals("Fullbright") || name.toLowerCase().contains("fullbright")) return net.minecraft.item.Items.TORCH;
+        if (name.equals("Зум") || name.toLowerCase().contains("зум")) return net.minecraft.item.Items.SPYGLASS;
+        if (name.equals("время") || name.toLowerCase().contains("время")) return net.minecraft.item.Items.CLOCK;
+        return net.minecraft.item.Items.COMPASS;
+    }
+
     private void renderCards(DrawContext g, int mx, int my) {
         long now = System.currentTimeMillis();
         float step = Math.min(1f, (now - lastFrame) / 90f);
@@ -681,7 +735,14 @@ public class ConfigScreen extends Screen {
         catY = catY < 0 ? target : catY + (target - catY) * step;
         round(g, 10, Math.round(catY), SIDE - 8, 16, Ui.shade(0.55f, 0xFF));
         g.fill(10, Math.round(catY) + 3, 12, Math.round(catY) + 13, Ui.argb(0xFF));
-        for (Panel p : panels) g.drawText(textRenderer, Ui.t(p.title), 16, 30 + p.idx * 18, 0xFFFFFFFF, true);
+        for (Panel pn : panels) {
+            g.getMatrices().push();
+            g.getMatrices().translate(14f, 28f + pn.idx * 18, 0f);
+            g.getMatrices().scale(0.75f, 0.75f, 1f);
+            g.drawItem(new net.minecraft.item.ItemStack(iconFor(pn.title)), 0, 0);
+            g.getMatrices().pop();
+            g.drawText(textRenderer, Ui.t(pn.title), 29, 30 + pn.idx * 18, 0xFFFFFFFF, true);
+        }
 
         int x0 = SIDE + 8;
         Panel p = category();
@@ -701,12 +762,13 @@ public class ConfigScreen extends Screen {
                 int dy = y + Math.round((1 - in) * 14 - v[0] * 2);
                 if (in <= 0f) continue;
                 round(g, x, dy, cw - 4, CARD_H, mix(mix(0xFF1B1F2E, Ui.shade(0.32f, 0xFF), v[1]), 0xFF4A5270, v[0] * 0.45f));
-                g.drawText(textRenderer, Ui.t(Ui.fit(textRenderer, m.name, cw - 12)), x + 5, dy + 5, 0xFFFFFFFF, true);
+                g.drawText(textRenderer, Ui.t(Ui.fit(textRenderer, m.name, cw - 30)), x + 5, dy + 5, 0xFFFFFFFF, true);
+                g.drawItem(new net.minecraft.item.ItemStack(iconFor(m.name)), x + cw - 24, dy + 2);
                 if (m.on != null) {
                     int sx = x + 5, sy = dy + 21;
                     round(g, sx, sy, 20, 9, mix(0xFF3A4054, Ui.argb(0xFF), v[1]));
                     int knob = sx + 1 + Math.round(11 * v[1]);
-                    round(g, knob, sy + 1, 7, 7, 0xFFFFFFFF);
+                    round(g, knob, sy + 1, 7, 7, on ? 0xFF10131C : 0xFFFFFFFF);
                 }
                 if (!m.sets.isEmpty()) g.drawText(textRenderer, Ui.t("Настр."), x + cw - 40, dy + 21, 0xFFE4E8EE, true);
             }

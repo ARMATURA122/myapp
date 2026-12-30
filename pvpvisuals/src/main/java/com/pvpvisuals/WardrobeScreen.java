@@ -127,6 +127,11 @@ public class WardrobeScreen extends TileScreen {
             }
             return;
         }
+        if (cat >= 2 && cat <= 5) {
+            g.drawTexture(new Identifier("pvpvisuals", "textures/gui/icons/" + cat + "_" + i + ".png"),
+                    cx - 16, y + 3, 0, 0, 32, 32, 32, 32);
+            return;
+        }
         ItemStack stack = switch (cat) {
             case 1 -> new ItemStack(Items.NETHERITE_AXE);
             case 2 -> new ItemStack(Items.GOLDEN_HELMET);

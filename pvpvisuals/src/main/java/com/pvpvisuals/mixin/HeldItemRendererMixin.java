@@ -9,7 +9,6 @@ import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.Arm;
 import net.minecraft.util.Hand;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -22,9 +21,23 @@ public abstract class HeldItemRendererMixin {
     @org.spongepowered.asm.mixin.Unique
     private long pvp$aimTime;
 
-    @Shadow
-    private void renderArmHoldingItem(MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light,
-                                               float equipProgress, float swingProgress, Arm arm) {}
+    /** Рисует руку так, чтобы кисть была в точке (hx,hy,hz), а плечо в точке (sx,sy,sz). */
+    @org.spongepowered.asm.mixin.Unique
+    private void pvp$hand(MatrixStack matrices, VertexConsumerProvider vcp, int light, AbstractClientPlayerEntity player,
+                          boolean right, float hx, float hy, float hz, float sx, float sy, float sz) {
+        net.minecraft.client.render.entity.PlayerEntityRenderer renderer =
+                (net.minecraft.client.render.entity.PlayerEntityRenderer) (Object) net.minecraft.client.MinecraftClient
+                        .getInstance().getEntityRenderDispatcher().getRenderer(player);
+        matrices.push();
+        matrices.translate(hx, hy, hz);
+        matrices.multiply(new org.joml.Quaternionf().rotationTo(new org.joml.Vector3f(0f, 1f, 0f),
+                new org.joml.Vector3f(hx - sx, hy - sy, hz - sz).normalize()));
+        matrices.scale(0.8f, 0.8f, 0.8f);
+        matrices.translate(right ? 0.375f : -0.375f, -0.75f, 0f);
+        if (right) renderer.renderRightArm(matrices, vcp, light, player);
+        else renderer.renderLeftArm(matrices, vcp, light, player);
+        matrices.pop();
+    }
 
     @Inject(method = "renderFirstPersonItem", at = @At("HEAD"))
     private void pvp$head(AbstractClientPlayerEntity player, float tickDelta, float pitch, Hand hand,
@@ -42,14 +55,6 @@ public abstract class HeldItemRendererMixin {
             matrices.push();
             if (c.viewModel) EquipAnim.viewModel(matrices, main);
             if (shield) matrices.translate(0f, -0.18f, 0f);
-            if (gun && c.gunArm && !player.isInvisible()) {
-                matrices.push();
-                if (anim) EquipAnim.apply(matrices, tickDelta);
-                if (reload) EquipAnim.applyReload(matrices, tickDelta);
-                Arm arm = main ? player.getMainArm() : player.getMainArm().getOpposite();
-                this.renderArmHoldingItem(matrices, vertexConsumers, light, equipProgress, swingProgress, arm);
-                matrices.pop();
-            }
             if (gun && main) {
                 // плавный переход к прицелу, пока зажата кнопка использования
                 long now = System.currentTimeMillis();
@@ -59,6 +64,17 @@ public abstract class HeldItemRendererMixin {
                 pvp$aim += ((aiming ? 1f : 0f) - pvp$aim) * step;
                 float side = player.getMainArm() == Arm.RIGHT ? -1f : 1f;
                 matrices.translate(side * 0.42f * pvp$aim, 0.08f * pvp$aim, 0f);
+            }
+            if (gun && main && c.gunArm && !player.isInvisible()) {
+                matrices.push();
+                matrices.translate(0f, -0.6f * equipProgress, 0f);
+                float m = player.getMainArm() == Arm.RIGHT ? 1f : -1f;
+                // правая рука на рукояти, левая под цевьём
+                pvp$hand(matrices, vertexConsumers, light, player, m > 0,
+                        0.41f * m, -0.66f, -0.80f, 0.85f * m, -1.0f, -0.40f);
+                pvp$hand(matrices, vertexConsumers, light, player, m < 0,
+                        0.46f * m, -0.56f, -1.28f, -0.25f * m, -1.0f, -0.55f);
+                matrices.pop();
             }
             if (gun) EquipAnim.gunPitch(matrices, main);
             if (anim) EquipAnim.apply(matrices, tickDelta);

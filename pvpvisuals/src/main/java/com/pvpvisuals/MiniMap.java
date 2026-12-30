@@ -17,7 +17,7 @@ import net.minecraft.world.Heightmap;
 
 /** Мини-карта: вид сверху, мобы точками и крестик на месте гибели. */
 public final class MiniMap {
-    public static final int SIZE = 72;
+    public static final int SIZE = 60;
     private static NativeImageBackedTexture texture;
     private static Identifier id;
     private static long lastUpdate;
